@@ -2,12 +2,16 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { SQUARES, completedLines, firstName, memberById, type Card } from "./data";
-import { Avatar, CheckIcon, PlusIcon } from "./ui";
+import { Avatar, CheckIcon, ClockIcon, PlusIcon } from "./ui";
+
+/** Warm amber so "waiting on them" reads as its own state, not a disabled square. */
+const PENDING_SQUARE = "border-[1.5px] border-[#f5c451] bg-[#fff6dc] sm:border-2";
+const PENDING_PILL = "inline-flex w-fit items-center rounded-full bg-[#ffd66b] font-bold leading-none text-ink";
 
 /**
  * The bingo card. States, from quiet to loud:
  *   open     → dotted outline, invites a tap
- *   pending  → grey, "Pending" tag
+ *   pending  → warm amber, "Pending" pill under the name
  *   approved → neon lime, black text, big check
  *   bingo    → black, lime check (the winning line)
  */
@@ -62,7 +66,7 @@ export function BingoBoard({
                 state === "open"
                   ? "cursor-pointer border-[1.5px] border-dashed border-gray-300 sm:border-2 bg-white hover:border-gray-400 hover:bg-surface-muted active:scale-[0.97]"
                   : state === "pending"
-                    ? "cursor-default border-0 bg-surface-muted"
+                    ? `cursor-default ${PENDING_SQUARE}`
                     : state === "approved"
                       ? "cursor-default border-0 bg-accent-primary"
                       : "cursor-default border-0 bg-ink",
@@ -71,7 +75,7 @@ export function BingoBoard({
               <span
                 className={[
                   "line-clamp-4 text-[10px] leading-[1.15] font-bold tracking-[-0.01em] [overflow-wrap:anywhere] hyphens-auto sm:line-clamp-3 sm:text-base sm:leading-tight sm:[overflow-wrap:normal]",
-                  state === "bingo" ? "text-white" : state === "pending" ? "text-muted" : "text-ink",
+                  state === "bingo" ? "text-white" : "text-ink",
                   state === "approved" || state === "bingo" ? "pr-3.5 sm:pr-9" : "",
                 ].join(" ")}
               >
@@ -102,30 +106,29 @@ export function BingoBoard({
               ) : null}
 
               {member && fill ? (
-                <span className="flex min-w-0 items-end justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2">
-                    {state !== "pending" ? <Avatar member={member} size={20} className="sm:hidden" /> : null}
-                    <Avatar
-                      member={member}
-                      size={36}
-                      className={`max-sm:hidden ${state === "pending" ? "opacity-50" : "ring-2 ring-white/70"}`}
-                    />
-                    {state !== "pending" ? (
-                      <span className="min-w-0 max-sm:hidden">
-                        <span className={`block truncate text-base font-bold leading-tight ${state === "bingo" ? "text-white" : "text-ink"}`}>
-                          {firstName(member)}
-                        </span>
-                        <span className={`block text-sm leading-tight ${state === "bingo" ? "text-white/60" : "text-ink/60"}`}>
-                          {fill.date}
-                        </span>
-                      </span>
-                    ) : null}
-                  </span>
+                <span className="flex min-w-0 items-center gap-2">
+                  {/* Phones: avatar for done squares, a small pill for pending ones. */}
                   {state === "pending" ? (
-                    <span className="font-bold text-muted max-sm:text-[9px] max-sm:leading-none sm:rounded-full sm:bg-white sm:px-2.5 sm:py-1 sm:text-xs sm:leading-none">
-                      Pending
+                    <span className={`${PENDING_PILL} px-1.5 py-1 text-[9px] sm:hidden`}>Pending</span>
+                  ) : (
+                    <Avatar member={member} size={20} className="sm:hidden" />
+                  )}
+                  <Avatar member={member} size={36} className="ring-2 ring-white/70 max-sm:hidden" />
+                  <span className="grid min-w-0 justify-items-start gap-1 max-sm:hidden">
+                    <span className={`block max-w-full truncate text-base font-bold leading-tight ${state === "bingo" ? "text-white" : "text-ink"}`}>
+                      {firstName(member)}
                     </span>
-                  ) : null}
+                    {state === "pending" ? (
+                      <span className={`${PENDING_PILL} gap-1 px-2.5 py-1 text-xs`}>
+                        <ClockIcon />
+                        Pending
+                      </span>
+                    ) : (
+                      <span className={`block text-sm leading-tight ${state === "bingo" ? "text-white/60" : "text-ink/60"}`}>
+                        {fill.date}
+                      </span>
+                    )}
+                  </span>
                 </span>
               ) : null}
             </motion.button>
@@ -151,7 +154,7 @@ export function MiniBoard({ card }: { card: Card }) {
               !fill
                 ? "border-[1.5px] border-dashed border-gray-300"
                 : fill.status === "pending"
-                  ? "bg-gray-200"
+                  ? "bg-[#ffd66b]"
                   : winning.has(index)
                     ? "bg-ink"
                     : "bg-accent-primary",

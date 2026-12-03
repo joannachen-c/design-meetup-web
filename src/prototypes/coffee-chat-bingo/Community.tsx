@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import styles from "@/components/portal/MemberIdCard.module.css";
 import { graduationYearLabel } from "@/lib/graduation";
-import { CHANNEL, MEMBERS, firstName, memberSinceLabel, type Card, type Member, type MemberId } from "./data";
+import { MEMBERS, firstName, memberSinceLabel, type Card, type Member, type MemberId } from "./data";
 import type { CommunityView } from "./state";
 import { BingoStamp } from "./Tabs";
 import { CheckIcon, SearchIcon } from "./ui";
@@ -74,24 +74,20 @@ export function CommunityTab({
       ) : (
         <section className="mt-10" aria-label="Members">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <label className="relative flex min-h-11 w-full items-center rounded-[10px] bg-surface-muted sm:w-80">
-              <span className="pointer-events-none absolute left-3.5 text-muted">
-                <SearchIcon />
+            <label className="relative flex w-full items-center rounded-[14px] bg-surface-muted sm:max-w-[560px] sm:flex-1">
+              <span className="pointer-events-none absolute left-5 text-muted">
+                <SearchIcon size={20} />
               </span>
               <span className="sr-only">Search members</span>
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search name, school, company"
-                className="h-11 w-full rounded-[10px] border-0 bg-transparent pr-3 pl-10 text-base text-ink outline-none placeholder:text-subtle focus-visible:outline-2 focus-visible:outline-ink"
+                className="h-14 w-full rounded-[14px] border-0 bg-transparent pr-4 pl-13 text-lg text-ink outline-none placeholder:text-subtle focus-visible:outline-2 focus-visible:outline-ink"
               />
             </label>
             <p className="m-0 text-base text-muted">{MEMBERS.length} members</p>
           </div>
-          <p className="m-0 mt-4 max-w-[60ch] text-sm leading-[1.5] text-subtle">
-            Locations are from when people joined, and some have moved since. To find someone nearby, ask in
-            #{CHANNEL}.
-          </p>
 
           <ul className="m-0 mt-8 grid list-none gap-x-5 gap-y-8 p-0 sm:grid-cols-2 2xl:grid-cols-3">
             {people.map((member) => (

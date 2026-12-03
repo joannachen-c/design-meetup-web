@@ -339,7 +339,7 @@ export function HowToSheet({ onClose }: { onClose: () => void }) {
         items={[
           {
             title: "Find someone",
-            body: `Ask in #${CHANNEL} who fits a square, or who’s down to chat.`,
+            body: `Ask in #${CHANNEL} who fits a square, or who’s down to chat. Locations on member cards are from when people joined, so ask before assuming someone’s nearby.`,
           },
           {
             title: "Have a first chat",

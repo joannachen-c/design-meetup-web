@@ -91,7 +91,7 @@ const mayaRequest = (state: State): State => ({
     ...state.notifications,
     [APPROVER_ID]: [
       { id: "r1", kind: "request", fromId: ME_ID, squareId: "city", time: "Just now", unread: true },
-      { id: "r0", kind: "approved", fromId: "leo", squareId: "abroad", time: "Feb 1", unread: false },
+      { id: "r0", kind: "approved", fromId: "leo", squareId: "focus", time: "Feb 1", unread: false },
     ],
   },
 });
@@ -155,7 +155,7 @@ export const SCENARIOS: Scenario[] = [
     id: "progress",
     group: "Bingo tab",
     label: "In progress",
-    note: "Five chats crossed off plus the free space, one pending. One square from a bingo on the top row.",
+    note: "Five chats crossed off, one pending. One square from a bingo on the top row.",
     build: () => base(),
   },
   {

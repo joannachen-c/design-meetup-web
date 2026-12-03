@@ -18,6 +18,7 @@ import {
   Avatar,
   CameraIcon,
   CheckIcon,
+  InfoIcon,
   ProofPhoto,
   RoundCheck,
   SearchIcon,
@@ -99,6 +100,12 @@ export function LogChatSheet({
         <SquareTag>{square.label}</SquareTag>
         <p className="m-0 text-sm leading-[1.5] text-muted">
           {square.detail}
+          {square.info ? (
+            <>
+              {" "}
+              <InfoToggle title={square.info.title} items={square.info.items} />
+            </>
+          ) : null}
           {square.link && onMeetTeam ? (
             <>
               {" "}
@@ -217,6 +224,32 @@ export function LogChatSheet({
         </Primary>
       </div>
     </Sheet>
+  );
+}
+
+/** Inline "ⓘ Who's on it?" that expands a short list. */
+function InfoToggle({ title, items }: { title: string; items: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 align-baseline font-bold text-ink underline-offset-4 hover:underline"
+      >
+        <span className="grid size-4 place-items-center self-center rounded-full bg-ink/[0.08]">
+          <InfoIcon />
+        </span>
+        Who&apos;s on it?
+      </button>
+      {open ? (
+        <span className="mt-2 block rounded-[12px] bg-surface-muted px-4 py-3">
+          <span className="block text-sm font-bold text-muted">{title}</span>
+          <span className="mt-1 block text-base leading-[1.6] text-ink">{items.join(", ")}</span>
+        </span>
+      ) : null}
+    </>
   );
 }
 

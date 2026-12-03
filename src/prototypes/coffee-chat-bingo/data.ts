@@ -93,15 +93,26 @@ export type Square = {
   detail: string;
   /** Optional link under the detail (e.g. to the team section on Home). */
   link?: { label: string; to: "team" };
-  /** Pre-filled for everyone. */
-  free?: boolean;
+  /** Extra context behind an ⓘ button on the square and in the log form. */
+  info?: { title: string; items: string[] };
 };
 
-/** Core team, for the "On the DM team" square. Swap in real names before launch. */
-export const CORE_TEAM = ["Ilyssa", "Brandon", "Joanna", "Michelle", "Matthew", "Yufei", "Emily"];
+/**
+ * Core team, for the "On the DM team" square. Last names for Michelle and
+ * Yufei still need confirming before launch.
+ */
+export const CORE_TEAM = [
+  "Ilyssa Yan",
+  "Brandon Lee",
+  "Joanna Chen",
+  "Michelle",
+  "Matthew Hope",
+  "Yufei",
+  "Emily Shen",
+];
 
 // 4×4: a row, column or diagonal is 4 chats, which is doable in one season.
-// "Free space" sits on the anti-diagonal so everyone starts one square in.
+// Squares should be findable by most members, whatever their stage or city.
 export const SQUARES: Square[] = [
   { id: "city", label: "Different city", detail: "Lives somewhere other than you. Video calls count." },
   { id: "school", label: "Different school", detail: "Went to (or goes to) a different school than you." },
@@ -110,23 +121,24 @@ export const SQUARES: Square[] = [
 
   { id: "designeng", label: "Design engineer", detail: "Designs and codes. Vibe coding counts." },
   { id: "startup", label: "Works at a startup", detail: "On a small, early team." },
-  { id: "free", label: "Free space", detail: "On the house. Everyone starts with this one.", free: true },
-  { id: "abroad", label: "Lives abroad", detail: "Based outside the US." },
+  { id: "gradyear", label: "Same grad year", detail: "Graduated, or is graduating, the same year as you." },
+  { id: "focus", label: "Different design focus", detail: "Works in another corner of design: brand, research, motion, product, visual, anything." },
 
   { id: "intro", label: "#intro-pairings match", detail: "Someone the bot paired you with this season." },
-  { id: "switched", label: "Switched into design", detail: "Came from a non-traditional background: architecture, engineering, business, anything." },
+  { id: "background", label: "Not from design", detail: "Comes from an untraditional background: studied or worked in something other than design." },
   { id: "bigtech", label: "Big tech designer", detail: "Designs at a big tech company. Ask what it’s really like." },
-  { id: "irl", label: "Met in person", detail: "An IRL chat: coffee, a walk, a bakery date." },
+  { id: "event", label: "Been to a DM event", detail: "Has come to a Design Meetup event, in person or online." },
 
-  { id: "posts", label: "Posts their work", detail: "Shares their design work on X, LinkedIn, Instagram or a blog." },
+  { id: "xwarrior", label: "X warrior", detail: "Posts on X (Twitter) more than they’d like to admit." },
   { id: "side", label: "Shipped a side project", detail: "Built and launched something on their own time." },
   {
     id: "organizer",
     label: "On the DM team",
-    detail: `Anyone who helps run Design Meetup. This includes the core team: ${CORE_TEAM.slice(0, -1).join(", ")} and ${CORE_TEAM.at(-1)}.`,
+    detail: "Anyone who helps run Design Meetup, including the core team.",
     link: { label: "Meet the team", to: "team" },
+    info: { title: "Design Meetup core team", items: CORE_TEAM },
   },
-  { id: "niche", label: "Same niche obsession", detail: "Find the game, show, snack or hobby you’re both way too into." },
+  { id: "further", label: "Further along than you", detail: "Has more years in design than you. Ask what they’d do differently." },
 ];
 
 export const squareById = (id: string) => SQUARES.find((square) => square.id === id)!;
@@ -142,8 +154,7 @@ export type Fill = {
 export type Card = Record<string, Fill>;
 
 /** Every completed row, column and diagonal, as lists of square indexes. */
-export const isDone = (card: Card, index: number) =>
-  Boolean(SQUARES[index].free) || card[SQUARES[index].id]?.status === "approved";
+export const isDone = (card: Card, index: number) => card[SQUARES[index].id]?.status === "approved";
 
 export function completedLines(card: Card): number[][] {
   const done = (index: number) => isDone(card, index);
@@ -175,7 +186,7 @@ export const EMILY_IN_PROGRESS: Card = {
 export const MAYA_CARD: Card = {
   cohort0: { memberId: "grace", status: "approved", date: "Jan 16" },
   designeng: { memberId: "arjun", status: "approved", date: "Jan 25" },
-  abroad: { memberId: "leo", status: "approved", date: "Feb 1" },
+  focus: { memberId: "leo", status: "approved", date: "Feb 1" },
 };
 
 export type Notification = {

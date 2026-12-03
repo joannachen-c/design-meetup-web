@@ -196,6 +196,12 @@ export const QuestionIcon = () => (
     <path d="M12 17h.01" strokeWidth={2.5} />
   </svg>
 );
+export const InfoIcon = () => (
+  <svg {...icon} width={14} height={14} strokeWidth={2.25}>
+    <path d="M12 11v6" />
+    <path d="M12 7h.01" strokeWidth={3} />
+  </svg>
+);
 export const GiftIcon = () => (
   <svg {...icon} width={18} height={18}>
     <path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13" />

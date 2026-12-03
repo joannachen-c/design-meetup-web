@@ -10,7 +10,7 @@ const gutter = "w-full px-[clamp(20px,6vw,96px)] pt-[clamp(32px,5vw,64px)] pb-40
 const heading =
   "m-0 text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-[1.02] tracking-[-0.06em] text-balance";
 
-/** Crossed-off squares, free space included. */
+/** Crossed-off squares. */
 export const filledCount = (card: Card) => SQUARES.filter((_, index) => isDone(card, index)).length;
 
 /** Round "bingo" stamp, shown on member cards for the season. */

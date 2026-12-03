@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
-import { firstName, memberById, squareById, type Member, type Notification } from "./data";
+import { firstName, memberById, type Member, type Notification } from "./data";
 import type { Tab } from "./state";
 import { Avatar, BellIcon } from "./ui";
 
@@ -148,7 +148,6 @@ function NotificationRow({
   onOpenBingo: () => void;
 }) {
   const from = memberById(n.fromId);
-  const square = n.squareId ? squareById(n.squareId) : null;
 
   const text =
     n.kind === "request" ? (
@@ -161,11 +160,11 @@ function NotificationRow({
       </>
     ) : n.kind === "declined" ? (
       <>
-        <b>{firstName(from)}</b> didn&apos;t confirm your chat. The square is open again.
+        <b>{firstName(from)}</b>{" "}didn’t confirm your chat. The square is open again.
       </>
     ) : (
       <>
-        <b>{firstName(from)}</b> got bingo! 🎉
+        <b>{firstName(from)}</b> got bingo!
       </>
     );
 
@@ -179,10 +178,7 @@ function NotificationRow({
       <Avatar member={from} size={36} />
       <div className="min-w-0 flex-1">
         <p className="m-0 text-[15px] leading-snug text-ink [&_b]:font-bold">{text}</p>
-        <p className="m-0 mt-1 text-sm text-subtle">
-          {square ? `${square.label} · ` : ""}
-          {n.time}
-        </p>
+        <p className="m-0 mt-1 text-sm text-subtle">{n.time}</p>
         {n.kind === "request" ? (
           <button
             type="button"

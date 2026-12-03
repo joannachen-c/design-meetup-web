@@ -3,91 +3,20 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo } from "react";
 import { Primary } from "@/components/Primary";
-import {
-  SQUARES,
-  completedLines,
-  firstName,
-  memberById,
-  type Card,
-  type Member,
-} from "./data";
+import { CHANNEL, SQUARES, completedLines, firstName, memberById, type Card } from "./data";
 import { BingoStamp } from "./Tabs";
-import { Avatar, CloseIcon, SlackHashIcon } from "./ui";
-
-/** Mock of the DM the bot sends the other person. */
-export function SlackPreview({
-  requester,
-  onReview,
-  onClose,
-}: {
-  requester: Member;
-  onReview: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/30 p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Slack DM preview"
-        className="w-full max-w-[520px] overflow-hidden rounded-[16px] bg-white shadow-[0_12px_32px_rgb(18_24_38/0.18)]"
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-3">
-          <p className="m-0 flex items-center gap-2 text-sm font-bold text-muted">
-            <SlackHashIcon />
-            Slack · DM with Pairing Bot
-          </p>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="grid size-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-muted hover:bg-surface-muted"
-          >
-            <CloseIcon />
-          </button>
-        </div>
-        <div className="flex gap-3 px-5 py-5">
-          <img src="/design-meetup-logo.png" alt="" width={40} height={40} className="size-10 shrink-0 rounded-[8px]" />
-          <div className="min-w-0 text-[15px] leading-[1.5] text-ink">
-            <p className="m-0">
-              <b>Pairing Bot</b>{" "}
-              <span className="rounded-[3px] bg-gray-100 px-1 py-px text-[11px] font-bold text-muted">APP</span>{" "}
-              <span className="text-xs text-subtle">10:42 AM</span>
-            </p>
-            <p className="m-0 mt-1">
-              ☕ <b>@{requester.name}</b> logged a coffee chat with you for their <b>Different city</b> square
-              (Feb 9).
-            </p>
-            <p className="m-0 mt-2">Was it your first real conversation? Approve it on the portal to cross it off.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={onReview}
-                className="cursor-pointer rounded-[6px] border border-gray-300 bg-white px-3 py-1.5 text-sm font-bold text-ink hover:bg-surface-muted"
-              >
-                Review on the portal
-              </button>
-            </div>
-            <p className="m-0 mt-3 text-xs text-subtle">
-              If it hasn&apos;t been approved in 3 days, the bot sends one reminder.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+import { Avatar, SlackHashIcon } from "./ui";
 
 const CONFETTI_COLORS = ["#ecf26d", "#121c26", "#e3e95f", "#d1d5dc", "#ffffff"];
 
 export function Celebration({
   card,
   onClose,
-  onShare,
+  onOpenChannel,
 }: {
   card: Card;
   onClose: () => void;
-  onShare: () => void;
+  onOpenChannel: () => void;
 }) {
   const reduce = useReducedMotion();
   const line = completedLines(card)[0] ?? [];
@@ -169,10 +98,10 @@ export function Celebration({
             Bingo!
           </h2>
           <p className="m-0 mt-3 text-base leading-[1.5] text-muted">
-            Four new connections in a row.
+            Yay! We just celebrated your coffee chat win in #{CHANNEL}. Congratulations!
           </p>
 
-          <div className="mt-5 flex justify-center">
+          <div className="mt-6 flex justify-center">
             {people.map((person, index) => (
               <Avatar
                 key={person.id}
@@ -183,29 +112,16 @@ export function Celebration({
             ))}
           </div>
           <p className="m-0 mt-2 text-sm text-muted">
-            {people.map((person) => firstName(person)).join(", ")}
+            Four new connections: {people.map((person) => firstName(person)).join(", ")}
           </p>
 
-          <ul className="m-0 mt-6 grid list-none gap-2 rounded-[16px] bg-surface-muted p-4 text-left text-base">
-            {[
-              ["☕", "Bingo stamp added to your member card"],
-              ["🎁", "One free month of membership"],
-              ["🎟️", "Entry in the grand prize raffle"],
-            ].map(([emoji, text]) => (
-              <li key={text} className="flex gap-3">
-                <span aria-hidden>{emoji}</span>
-                {text}
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-6 grid gap-2">
-            <Primary fullWidth className="justify-center! gap-2" onClick={onShare}>
+          <div className="mt-8 grid gap-2">
+            <Primary fullWidth className="justify-center! gap-2" onClick={onOpenChannel}>
               <SlackHashIcon />
-              Share in #coffee-chat-bingo
+              See it in #{CHANNEL}
             </Primary>
             <Primary fullWidth variant="ghost" className="justify-center!" onClick={onClose}>
-              Keep playing
+              Go back
             </Primary>
           </div>
         </motion.div>

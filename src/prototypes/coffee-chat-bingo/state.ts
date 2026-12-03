@@ -10,41 +10,44 @@ import {
 } from "./data";
 
 export type Tab = "home" | "community" | "bingo";
+export type CommunityView = "events" | "members";
+
+export type LogOverlay = {
+  kind: "log";
+  squareId: string;
+  step: "form" | "sent";
+  memberId: MemberId | null;
+  date: string;
+  photo: boolean;
+};
 
 export type Overlay =
   | null
-  | {
-      kind: "log";
-      squareId: string;
-      step: "who" | "proof" | "sent";
-      memberId: MemberId | null;
-      photo: boolean;
-      firstChat: boolean;
-      date: string;
-    }
+  | LogOverlay
   | { kind: "approve"; step: "review" | "done"; addBack: boolean }
-  | { kind: "slack" }
   | { kind: "celebrate" }
-  | { kind: "rules" };
+  | { kind: "howto" }
+  | { kind: "prizes" };
 
 export type State = {
   viewer: MemberId;
   tab: Tab;
+  communityView: CommunityView;
   cards: Record<MemberId, Card>;
   notifications: Record<MemberId, Notification[]>;
   bellOpen: boolean;
   overlay: Overlay;
-  /** Directory filter coming from a bingo square ("who fits"). */
-  fitsFilter: string | null;
   /** Emily has earned the season's bingo stamp. */
   stamped: boolean;
 };
 
-const DATE = "Feb 9, 2027";
+/** ISO, for the native date input. */
+export const DEFAULT_DATE = "2027-02-09";
 
 const base = (): State => ({
   viewer: ME_ID,
   tab: "bingo",
+  communityView: "members",
   cards: { [ME_ID]: { ...EMILY_IN_PROGRESS }, [APPROVER_ID]: { ...MAYA_CARD } },
   notifications: {
     [ME_ID]: [
@@ -55,8 +58,17 @@ const base = (): State => ({
   },
   bellOpen: false,
   overlay: null,
-  fitsFilter: null,
   stamped: false,
+});
+
+const log = (patch: Partial<LogOverlay>): LogOverlay => ({
+  kind: "log",
+  squareId: "city",
+  step: "form",
+  memberId: null,
+  date: DEFAULT_DATE,
+  photo: false,
+  ...patch,
 });
 
 const pendingCity = (state: State): State => ({
@@ -70,6 +82,7 @@ const pendingCity = (state: State): State => ({
   },
 });
 
+/** Maya's portal, with Emily's request waiting in her notifications. */
 const mayaRequest = (state: State): State => ({
   ...pendingCity(state),
   viewer: APPROVER_ID,
@@ -120,80 +133,85 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "home",
     group: "Where it lives",
-    label: "Home: bingo teaser",
-    note: "Bingo gets its own tab. Home shows a small progress card that links to it, under the member ID card.",
+    label: "Home: bingo preview",
+    note: "Bingo gets its own tab. Home shows a preview card under the member ID card that links to it.",
     build: () => ({ ...base(), tab: "home" }),
   },
   {
-    id: "empty",
+    id: "home-empty",
     group: "Where it lives",
-    label: "Bingo tab: new season",
-    note: "First visit of the season. An empty 4×4 card, how it works, and the prizes.",
+    label: "Home: nothing filled yet",
+    note: "Empty squares are dotted so they read as “fill me in”, not blank.",
+    build: () => ({ ...base(), tab: "home", cards: { [ME_ID]: {}, [APPROVER_ID]: { ...MAYA_CARD } } }),
+  },
+  {
+    id: "empty",
+    group: "Bingo tab",
+    label: "New season",
+    note: "Just the title, the dates and the card. How it works and Prizes are buttons.",
     build: () => ({ ...base(), cards: { [ME_ID]: {}, [APPROVER_ID]: { ...MAYA_CARD } } }),
   },
   {
     id: "progress",
-    group: "Where it lives",
-    label: "Bingo tab: in progress",
-    note: "Five chats approved, one waiting on approval. One square from a bingo on the top row.",
+    group: "Bingo tab",
+    label: "In progress",
+    note: "Five chats crossed off, one pending. One square from a bingo on the top row.",
     build: () => base(),
   },
   {
-    id: "log-who",
-    group: "Log a chat",
-    label: "1 · Pick the person",
-    note: "Tap an empty square. People who fit it come first; people already on your card can't be picked again.",
-    build: () => ({
-      ...base(),
-      overlay: { kind: "log", squareId: "city", step: "who", memberId: null, photo: false, firstChat: false, date: DATE },
-    }),
+    id: "howto",
+    group: "Bingo tab",
+    label: "How it works + rules",
+    note: "Opened from the “How it works” button next to the title. The rules sit underneath the three steps.",
+    build: () => ({ ...base(), overlay: { kind: "howto" } }),
   },
   {
-    id: "log-proof",
+    id: "prizes",
+    group: "Bingo tab",
+    label: "Prizes",
+    note: "Placeholder until prizes are decided.",
+    build: () => ({ ...base(), overlay: { kind: "prizes" } }),
+  },
+  {
+    id: "log-form",
     group: "Log a chat",
-    label: "2 · Add date + photo",
-    note: "Proof: the date, a selfie or a video-call screenshot, and a promise it was a first conversation.",
-    build: () => ({
-      ...base(),
-      overlay: { kind: "log", squareId: "city", step: "proof", memberId: APPROVER_ID, photo: true, firstChat: true, date: DATE },
-    }),
+    label: "1 · The form",
+    note: "Tap an open square. Three things on one screen: who, when, and a photo.",
+    build: () => ({ ...base(), overlay: log({}) }),
+  },
+  {
+    id: "log-filled",
+    group: "Log a chat",
+    label: "2 · Filled in",
+    note: "Any member can be picked, as long as they're not already on your card.",
+    build: () => ({ ...base(), overlay: log({ memberId: APPROVER_ID, photo: true }) }),
   },
   {
     id: "log-sent",
     group: "Log a chat",
-    label: "3 · Sent for approval",
-    note: "The square shows as pending until Maya approves. She gets a Slack DM and a portal notification.",
-    build: () => ({
-      ...pendingCity(base()),
-      overlay: { kind: "log", squareId: "city", step: "sent", memberId: APPROVER_ID, photo: true, firstChat: true, date: DATE },
-    }),
-  },
-  {
-    id: "slack",
-    group: "Approve (Maya's side)",
-    label: "Slack DM from the bot",
-    note: "How Maya hears about it. The button opens the approval on the portal.",
-    build: () => ({ ...mayaRequest(base()), overlay: { kind: "slack" } }),
+    label: "3 · Sent",
+    note: "The square shows as pending until Maya approves it from her portal.",
+    build: () => ({ ...pendingCity(base()), overlay: log({ memberId: APPROVER_ID, photo: true, step: "sent" }) }),
   },
   {
     id: "bell",
     group: "Approve (Maya's side)",
     label: "Notification bell",
-    note: "New bell in the top right of the portal header. The dot shows unread requests.",
+    note: "Maya sees the request in the bell at the top right. No bot DM: people tell each other on the call.",
     build: () => ({ ...mayaRequest(base()), bellOpen: true }),
   },
   {
     id: "approve",
     group: "Approve (Maya's side)",
     label: "Review the chat",
-    note: "Maya checks the photo, date and square, then approves. She can add Emily to her own card in the same step.",
+    note: "The square is named in the sentence. One tap to approve, and she can add Emily to her own card.",
     build: () => ({ ...mayaRequest(base()), overlay: { kind: "approve", step: "review", addBack: true } }),
   },
   {
     id: "approved",
     group: "Approve (Maya's side)",
     label: "Approved",
-    note: "Done in one tap. Emily is now on Maya's card too.",
+    note: "Done. Back to the portal.",
     build: () => ({
       ...approveAsMaya(mayaRequest(base()), true),
       viewer: APPROVER_ID,
@@ -204,42 +222,42 @@ export const SCENARIOS: Scenario[] = [
     id: "celebrate",
     group: "Bingo",
     label: "Bingo celebration",
-    note: "Shown on Emily's next visit after the approval completes a line. The bot also posts in #coffee-chat-bingo.",
+    note: "Shown on Emily's next visit after the approval completes a line.",
     build: () => ({ ...approveAsMaya(mayaRequest(base()), true), viewer: ME_ID, tab: "bingo", overlay: { kind: "celebrate" } }),
   },
   {
     id: "after",
     group: "Bingo",
     label: "Card after bingo",
-    note: "The winning row stays lime. The card keeps going toward a full card.",
+    note: "The winning row turns black. The card keeps going toward a full card.",
     build: () => ({ ...approveAsMaya(mayaRequest(base()), true), viewer: ME_ID, tab: "bingo", stamped: true }),
   },
   {
     id: "stamp",
     group: "Bingo",
     label: "Stamp on the member card",
-    note: "The bingo stamp shows on Emily's ID card on Home and in the member gallery.",
+    note: "The bingo stamp shows on Emily's ID card on Home and in the members gallery.",
     build: () => ({ ...approveAsMaya(mayaRequest(base()), true), viewer: ME_ID, tab: "home", stamped: true }),
   },
   {
-    id: "gallery",
+    id: "members",
     group: "Community",
-    label: "Member gallery",
-    note: "Replaces “Member directory: Coming soon” on the Community tab. Every paying member with a portal account gets a card.",
-    build: () => ({ ...base(), tab: "community" }),
+    label: "Members",
+    note: "Community toggles between Events and Members. Every paying member with a portal account has a card.",
+    build: () => ({ ...base(), tab: "community", communityView: "members" }),
   },
   {
-    id: "fits",
+    id: "events",
     group: "Community",
-    label: "Who fits a square",
-    note: "From an empty square, “See who fits” opens the gallery filtered to that square. People you've met are marked.",
-    build: () => ({ ...base(), tab: "community", fitsFilter: "city" }),
+    label: "Events",
+    note: "The existing Luma calendar, now one side of the toggle.",
+    build: () => ({ ...base(), tab: "community", communityView: "events" }),
   },
   {
     id: "declined",
     group: "Edge cases",
     label: "Not confirmed",
-    note: "If someone says it wasn't a first chat, the square goes back to empty and you're told why. Nothing is crossed off.",
+    note: "If someone declines, the square goes back to open. Nothing is crossed off.",
     build: () => {
       const state = base();
       return {
@@ -254,12 +272,5 @@ export const SCENARIOS: Scenario[] = [
         },
       };
     },
-  },
-  {
-    id: "rules",
-    group: "Edge cases",
-    label: "Rules + prizes",
-    note: "Linked from the Bingo tab. Same text as the pinned post in #coffee-chat-bingo.",
-    build: () => ({ ...base(), overlay: { kind: "rules" } }),
   },
 ];

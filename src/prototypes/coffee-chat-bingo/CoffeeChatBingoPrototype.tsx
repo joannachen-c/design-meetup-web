@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { showSuccessToast } from "@/components/AppToaster";
 import { CommunityTab } from "./Community";
-import { APPROVER_ID, ME_ID, memberById, type MemberId } from "./data";
+import { APPROVER_ID, CHANNEL, ME_ID, memberById, type MemberId } from "./data";
 import { DevPanel } from "./DevPanel";
-import { Celebration, SlackPreview } from "./Moments";
+import { Celebration } from "./Moments";
 import { ProtoHeader } from "./ProtoHeader";
-import { ApproveSheet, LogChatSheet, RulesSheet } from "./Sheets";
-import { SCENARIOS, approveAsMaya, hasBingo, type State, type Tab } from "./state";
+import { ApproveSheet, HowToSheet, LogChatSheet, PrizesSheet, shortDate } from "./Sheets";
+import { DEFAULT_DATE, SCENARIOS, approveAsMaya, hasBingo, type State, type Tab } from "./state";
 import { BingoTab, HomeTab } from "./Tabs";
 
 const DEFAULT_SCENARIO = "home";
@@ -66,11 +66,11 @@ export function CoffeeChatBingoPrototype() {
   const stampedIds = new Set<MemberId>(["grace", ...(state.stamped ? [ME_ID] : [])]);
 
   const setTab = (tab: Tab) =>
-    update((s) => ({ ...s, tab, bellOpen: false, fitsFilter: null, overlay: null }));
+    update((s) => ({ ...s, tab, bellOpen: false, overlay: null }));
 
   const switchViewer = (id: MemberId) =>
     update((s) => {
-      const next = { ...s, viewer: id, bellOpen: false, overlay: null, fitsFilter: null };
+      const next = { ...s, viewer: id, bellOpen: false, overlay: null };
       // Coming back to Emily after Maya approved: show the bingo moment once.
       if (id === ME_ID && hasBingo(s.cards[ME_ID]) && !s.stamped) {
         return { ...next, tab: "bingo", overlay: { kind: "celebrate" } };
@@ -111,26 +111,25 @@ export function CoffeeChatBingoPrototype() {
         <HomeTab viewer={viewer} card={card} stamped={state.viewer === ME_ID && state.stamped} onOpenBingo={() => setTab("bingo")} />
       ) : state.tab === "bingo" ? (
         <BingoTab
-          viewer={viewer}
           card={card}
           celebrate={overlay?.kind === "celebrate"}
           onSquare={(squareId) => {
             if (card[squareId]) return;
             update((s) => ({
               ...s,
-              overlay: { kind: "log", squareId, step: "who", memberId: null, photo: false, firstChat: false, date: "Feb 9, 2027" },
+              overlay: { kind: "log", squareId, step: "form", memberId: null, photo: false, date: DEFAULT_DATE },
             }));
           }}
-          onRules={() => update((s) => ({ ...s, overlay: { kind: "rules" } }))}
-          onBrowse={() => update((s) => ({ ...s, tab: "community", fitsFilter: null }))}
+          onHowTo={() => update((s) => ({ ...s, overlay: { kind: "howto" } }))}
+          onPrizes={() => update((s) => ({ ...s, overlay: { kind: "prizes" } }))}
         />
       ) : (
         <CommunityTab
           viewer={viewer}
           card={card}
           stampedIds={stampedIds}
-          fitsFilter={state.fitsFilter}
-          onClearFits={() => update((s) => ({ ...s, fitsFilter: null }))}
+          view={state.communityView}
+          onView={(communityView) => update((s) => ({ ...s, communityView }))}
         />
       )}
 
@@ -141,9 +140,6 @@ export function CoffeeChatBingoPrototype() {
           card={card}
           onChange={(next) => update((s) => ({ ...s, overlay: next }))}
           onClose={() => update((s) => ({ ...s, overlay: null }))}
-          onSeeWhoFits={() =>
-            update((s) => ({ ...s, overlay: null, tab: "community", fitsFilter: overlay.squareId }))
-          }
           onSubmit={() =>
             update((s) => ({
               ...s,
@@ -151,21 +147,13 @@ export function CoffeeChatBingoPrototype() {
                 ...s.cards,
                 [s.viewer]: {
                   ...s.cards[s.viewer],
-                  [overlay.squareId]: { memberId: overlay.memberId!, status: "pending", date: "Feb 9" },
+                  [overlay.squareId]: { memberId: overlay.memberId!, status: "pending", date: shortDate(overlay.date) },
                 },
               },
               overlay: { ...overlay, step: "sent" },
             }))
           }
-          onSeeOtherSide={() => goTo("slack")}
-        />
-      ) : null}
-
-      {overlay?.kind === "slack" ? (
-        <SlackPreview
-          requester={memberById(ME_ID)}
-          onReview={() => update((s) => ({ ...s, overlay: { kind: "approve", step: "review", addBack: true } }))}
-          onClose={() => update((s) => ({ ...s, overlay: null }))}
+          onSeeOtherSide={overlay.memberId === APPROVER_ID ? () => goTo("bell") : undefined}
         />
       ) : null}
 
@@ -183,8 +171,11 @@ export function CoffeeChatBingoPrototype() {
               overlay: { kind: "approve", step: "done", addBack: overlay.addBack },
             }))
           }
+          onDecline={() => {
+            showSuccessToast(`${memberById(ME_ID).name.split(" ")[0]} will see it wasn't confirmed`);
+            update((s) => ({ ...s, overlay: null }));
+          }}
           onClose={() => update((s) => ({ ...s, overlay: null }))}
-          onSeeOtherSide={() => switchViewer(ME_ID)}
         />
       ) : null}
 
@@ -192,14 +183,15 @@ export function CoffeeChatBingoPrototype() {
         <Celebration
           card={card}
           onClose={() => update((s) => ({ ...s, overlay: null, stamped: true }))}
-          onShare={() => {
-            showSuccessToast("Posted in #coffee-chat-bingo");
+          onOpenChannel={() => {
+            showSuccessToast(`Opens #${CHANNEL} in Slack`);
             update((s) => ({ ...s, overlay: null, stamped: true }));
           }}
         />
       ) : null}
 
-      {overlay?.kind === "rules" ? <RulesSheet onClose={() => update((s) => ({ ...s, overlay: null }))} /> : null}
+      {overlay?.kind === "howto" ? <HowToSheet onClose={() => update((s) => ({ ...s, overlay: null }))} /> : null}
+      {overlay?.kind === "prizes" ? <PrizesSheet onClose={() => update((s) => ({ ...s, overlay: null }))} /> : null}
 
       <DevPanel current={scenarioId} viewer={state.viewer} onScenario={goTo} onViewer={switchViewer} />
     </div>

@@ -1,121 +1,80 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Primary } from "@/components/Primary";
 import styles from "@/components/portal/MemberIdCard.module.css";
 import { graduationYearLabel } from "@/lib/graduation";
-import {
-  MEMBERS,
-  firstName,
-  memberSinceLabel,
-  squareById,
-  type Card,
-  type Member,
-  type MemberId,
-} from "./data";
+import { CHANNEL, MEMBERS, firstName, memberSinceLabel, type Card, type Member, type MemberId } from "./data";
+import type { CommunityView } from "./state";
 import { BingoStamp } from "./Tabs";
 import { CheckIcon, SearchIcon } from "./ui";
 
-const FILTERS = [
-  { id: "all", label: "All" },
-  { id: "la", label: "Los Angeles" },
-  { id: "ny", label: "New York" },
-  { id: "sf", label: "San Francisco" },
-  { id: "elsewhere", label: "Elsewhere" },
-  { id: "cohort0", label: "Cohort 0" },
-  { id: "students", label: "Students" },
-] as const;
-
-type FilterId = (typeof FILTERS)[number]["id"];
-
-const HUBS = ["Los Angeles", "New York", "San Francisco"];
-
-function matches(filter: FilterId, m: Member) {
-  switch (filter) {
-    case "la":
-      return m.city === "Los Angeles";
-    case "ny":
-      return m.city === "New York";
-    case "sf":
-      return m.city === "San Francisco";
-    case "elsewhere":
-      return !HUBS.includes(m.city);
-    case "cohort0":
-      return m.cohort === 0;
-    case "students":
-      return Boolean(m.student);
-    default:
-      return true;
-  }
-}
+const VIEWS: Array<{ id: CommunityView; label: string }> = [
+  { id: "events", label: "Events" },
+  { id: "members", label: "Members" },
+];
 
 export function CommunityTab({
   viewer,
   card,
   stampedIds,
-  fitsFilter,
-  onClearFits,
+  view,
+  onView,
 }: {
   viewer: Member;
   card: Card;
   stampedIds: Set<MemberId>;
-  fitsFilter: string | null;
-  onClearFits: () => void;
+  view: CommunityView;
+  onView: (view: CommunityView) => void;
 }) {
-  const [filter, setFilter] = useState<FilterId>("all");
   const [query, setQuery] = useState("");
   const met = useMemo(
     () => new Set(Object.values(card).map((fill) => fill.memberId)),
     [card],
   );
-  const square = fitsFilter ? squareById(fitsFilter) : null;
 
-  const people = MEMBERS.filter((m) => {
-    if (square) return m.id !== viewer.id && square.fits(m, viewer);
-    if (!matches(filter, m)) return false;
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return [m.name, m.city, m.school, m.company, m.position]
-      .filter(Boolean)
-      .some((value) => value!.toLowerCase().includes(q));
-  }).sort((a, b) => (square ? Number(met.has(a.id)) - Number(met.has(b.id)) : 0));
+  const q = query.trim().toLowerCase();
+  const people = MEMBERS.filter(
+    (m) =>
+      !q ||
+      [m.name, m.school, m.company, m.position].filter(Boolean).some((value) => value!.toLowerCase().includes(q)),
+  );
 
   return (
     <main className="w-full px-[clamp(20px,6vw,96px)] pt-[clamp(32px,5vw,64px)] pb-40">
-      <h2 className="m-0 text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-[1.02] tracking-[-0.06em]">
-        Events
-      </h2>
-      <div className="mt-8 grid h-32 place-items-center rounded-[20px] border border-dashed border-gray-300">
-        <p className="m-0 text-sm text-subtle">Luma calendar (existing, unchanged)</p>
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <h1 className="m-0 text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-[1.02] tracking-[-0.06em]">
+          Community
+        </h1>
+        <div role="tablist" aria-label="Community" className="flex gap-1 rounded-[12px] bg-surface-muted p-1">
+          {VIEWS.map((item) => {
+            const active = item.id === view;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onView(item.id)}
+                className={[
+                  "inline-flex min-h-10 cursor-pointer items-center rounded-[9px] border-0 px-4 text-base font-bold transition-[background-color,color,box-shadow] duration-200",
+                  active ? "bg-white text-ink shadow-[0_1px_3px_rgb(18_24_38/0.12)]" : "bg-transparent text-muted hover:text-ink",
+                ].join(" ")}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <section className="mt-[clamp(64px,10vw,120px)]" aria-labelledby="directory-title">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1
-            id="directory-title"
-            className="m-0 text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-[1.02] tracking-[-0.06em]"
-          >
-            Members
-          </h1>
-          <p className="m-0 text-base text-muted">{MEMBERS.length} members</p>
+      {view === "events" ? (
+        <div className="mt-10 grid h-64 place-items-center rounded-[20px] border border-dashed border-gray-300">
+          <p className="m-0 text-sm text-subtle">Luma calendar (existing, unchanged)</p>
         </div>
-
-        {square ? (
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-[16px] bg-accent-primary px-5 py-4">
-            <p className="m-0 text-base text-ink">
-              <b>{people.length} members</b> fit <b>{square.label}</b>. {square.detail}.
-            </p>
-            <button
-              type="button"
-              onClick={onClearFits}
-              className="cursor-pointer border-0 bg-transparent p-0 text-sm font-bold text-ink underline underline-offset-4"
-            >
-              Show everyone
-            </button>
-          </div>
-        ) : (
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <label className="relative flex min-h-11 w-full items-center rounded-[10px] bg-surface-muted sm:w-72">
+      ) : (
+        <section className="mt-10" aria-label="Members">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <label className="relative flex min-h-11 w-full items-center rounded-[10px] bg-surface-muted sm:w-80">
               <span className="pointer-events-none absolute left-3.5 text-muted">
                 <SearchIcon />
               </span>
@@ -127,48 +86,28 @@ export function CommunityTab({
                 className="h-11 w-full rounded-[10px] border-0 bg-transparent pr-3 pl-10 text-base text-ink outline-none placeholder:text-subtle focus-visible:outline-2 focus-visible:outline-ink"
               />
             </label>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter members">
-              {FILTERS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={filter === item.id}
-                  onClick={() => setFilter(item.id)}
-                  className={[
-                    "inline-flex min-h-10 cursor-pointer items-center rounded-full border-0 px-3.5 text-base transition-colors",
-                    filter === item.id
-                      ? "bg-ink text-white"
-                      : "bg-surface-muted text-ink hover:bg-gray-200",
-                  ].join(" ")}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <p className="m-0 text-base text-muted">{MEMBERS.length} members</p>
           </div>
-        )}
+          <p className="m-0 mt-4 max-w-[60ch] text-sm leading-[1.5] text-subtle">
+            Locations are from when people joined, and some have moved since. To find someone nearby, ask in
+            #{CHANNEL}.
+          </p>
 
-        <ul className="m-0 mt-8 grid list-none gap-x-5 gap-y-8 p-0 sm:grid-cols-2 2xl:grid-cols-3">
-          {people.map((member) => (
-            <li key={member.id} className="grid gap-3">
-              <GalleryCard
-                member={member}
-                met={met.has(member.id)}
-                stamped={stampedIds.has(member.id)}
-                isYou={member.id === viewer.id}
-              />
-              {square && !met.has(member.id) ? (
-                <Primary variant="secondary" className="justify-self-start" onClick={() => undefined}>
-                  Message {firstName(member)} on Slack
-                </Primary>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        {people.length === 0 ? (
-          <p className="m-0 mt-8 text-base text-muted">No members match that yet.</p>
-        ) : null}
-      </section>
+          <ul className="m-0 mt-8 grid list-none gap-x-5 gap-y-8 p-0 sm:grid-cols-2 2xl:grid-cols-3">
+            {people.map((member) => (
+              <li key={member.id}>
+                <GalleryCard
+                  member={member}
+                  met={met.has(member.id)}
+                  stamped={stampedIds.has(member.id)}
+                  isYou={member.id === viewer.id}
+                />
+              </li>
+            ))}
+          </ul>
+          {people.length === 0 ? <p className="m-0 mt-8 text-base text-muted">No members match that yet.</p> : null}
+        </section>
+      )}
     </main>
   );
 }

@@ -53,6 +53,18 @@ export const MEMBERS: Member[] = [
   { id: "rachel", name: "Rachel Tan", city: "Los Angeles", country: "US", school: "Cal Poly", year: "2023", position: "Design lead", company: "Orbit", cohort: 0, joined: "2026-01", tags: ["advisor"], tint: "#fed7aa" },
   { id: "kevin", name: "Kevin Osei", city: "New York", country: "US", school: "Pratt", year: "2026", position: "Visual designer", company: "Loom & Co", cohort: 1, joined: "2026-10", tags: ["organizer"], tint: "#e9d5ff" },
   { id: "ines", name: "Inês Duarte", city: "Lisbon", country: "PT", school: "IADE", year: "2024", position: "Product designer", company: "Mar", cohort: 1, joined: "2026-11", tags: ["switched"], tint: "#a5f3fc" },
+  { id: "tomas", name: "Tomás Reyes", city: "Los Angeles", country: "US", school: "Otis", year: "2026", position: "Illustrator", company: "Freelance", cohort: 1, joined: "2026-04", tint: "#fde68a" },
+  { id: "julia", name: "Julia Novak", city: "New York", country: "US", school: "SVA", year: "2024", position: "Product designer", company: "Lumen", cohort: 0, joined: "2026-02", tint: "#bbf7d0" },
+  { id: "arjun", name: "Arjun Mehta", city: "San Francisco", country: "US", school: "CMU", year: "2025", position: "Design engineer", company: "Relay", cohort: 1, joined: "2026-06", tags: ["eng", "startup"], tint: "#c7d2fe" },
+  { id: "mei", name: "Mei Tanaka", city: "Los Angeles", country: "US", school: "UCLA", year: "2027", position: null, company: null, cohort: 1, joined: "2026-10", student: true, tint: "#fbcfe8" },
+  { id: "david", name: "David Kim", city: "New York", country: "US", school: "Columbia", year: "2023", position: "Product manager", company: "Tandem", cohort: 0, joined: "2026-01", tags: ["pm"], tint: "#a5f3fc" },
+  { id: "lena", name: "Lena Schmidt", city: "San Francisco", country: "US", school: "CCA", year: "2025", position: "Brand designer", company: "Juniper", cohort: 1, joined: "2026-07", tint: "#fed7aa" },
+  { id: "omar", name: "Omar Haddad", city: "Los Angeles", country: "US", school: "UCI", year: "2024", position: "UX designer", company: "Brightside", cohort: 1, joined: "2026-05", tags: ["switched"], tint: "#d9f99d" },
+  { id: "zoe", name: "Zoe Bennett", city: "New York", country: "US", school: "Parsons", year: "2026", position: null, company: null, cohort: 1, joined: "2026-09", student: true, tint: "#e9d5ff" },
+  { id: "nina", name: "Nina Petrova", city: "San Francisco", country: "US", school: "Stanford", year: "2027", position: null, company: null, cohort: 1, joined: "2026-10", student: true, tint: "#fecaca" },
+  { id: "chris", name: "Chris Adeyemi", city: "Los Angeles", country: "US", school: "Cal State LA", year: "2022", position: "Founder", company: "Hatch", cohort: 0, joined: "2026-02", tags: ["founder", "startup"], tint: "#dbeafe" },
+  { id: "ava", name: "Ava Collins", city: "New York", country: "US", school: "Cooper Union", year: "2025", position: "Interaction designer", company: "Spindle", cohort: 1, joined: "2026-08", tags: ["side-project"], tint: "#fde68a" },
+  { id: "ben", name: "Ben Ortiz", city: "San Francisco", country: "US", school: "UC Davis", year: "2023", position: "Software engineer", company: "Quill", cohort: 1, joined: "2026-11", tags: ["eng"], tint: "#bbf7d0" },
 ];
 
 export const memberById = (id: MemberId) =>
@@ -153,7 +165,10 @@ export function squaresToBingo(card: Card) {
   return best;
 }
 
-export const SEASON = { name: "Winter ’27", range: "Jan 11 – Mar 31, 2027" };
+export const SEASON = { name: "Winter ’27", range: "Jan 4 – Mar 31, 2027" };
+
+/** One place to rename the Slack channel. */
+export const CHANNEL = "coffee-chat-bingo";
 
 // Emily's card, one square ("Different city") away from a row-1 bingo.
 export const EMILY_IN_PROGRESS: Card = {
@@ -180,8 +195,5 @@ export type Notification = {
   unread: boolean;
 };
 
-export const PRIZES = [
-  { when: "Every bingo", what: "Bingo stamp on your member card, a free month of membership, and a raffle entry" },
-  { when: "Full card", what: "A year of a design tool, or a portfolio review with an advisor" },
-  { when: "End of season", what: "Grand prize raffle — every bingo is one entry" },
-];
+/** Prizes are TBD; these are the moments that will get one. */
+export const PRIZES = [{ when: "Every bingo" }, { when: "Full card" }, { when: "End-of-season raffle" }];

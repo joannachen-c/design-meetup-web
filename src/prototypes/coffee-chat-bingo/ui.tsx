@@ -189,6 +189,55 @@ export const CupIcon = ({ size = 16 }: { size?: number }) => (
     <path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3" />
   </svg>
 );
+export const QuestionIcon = () => (
+  <svg {...icon} width={18} height={18}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.3" />
+    <path d="M12 17h.01" strokeWidth={2.5} />
+  </svg>
+);
+export const GiftIcon = () => (
+  <svg {...icon} width={18} height={18}>
+    <path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13" />
+    <path d="M12 7c-1.5-3-5-3.5-5-1.5S10 7 12 7Zm0 0c1.5-3 5-3.5 5-1.5S14 7 12 7Z" />
+  </svg>
+);
+/** Round checkbox: softer than the browser default. */
+export function RoundCheck({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 bg-surface-muted p-4 text-left"
+    >
+      <span
+        aria-hidden
+        className={[
+          "grid size-6 shrink-0 place-items-center rounded-full transition-colors duration-150",
+          checked ? "bg-ink text-accent-primary" : "bg-white ring-2 ring-gray-300 ring-inset",
+        ].join(" ")}
+      >
+        {checked ? <CheckIcon size={14} /> : null}
+      </span>
+      <span className="grid gap-0.5">
+        <span className="text-base font-bold text-ink">{label}</span>
+        {hint ? <span className="text-sm text-muted">{hint}</span> : null}
+      </span>
+    </button>
+  );
+}
 export const SlackHashIcon = () => (
   <svg {...icon}>
     <path d="M9 3 7 21M17 3l-2 18M4 9h17M3 15h17" />

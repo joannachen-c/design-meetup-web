@@ -12,6 +12,7 @@ import {
   squareById,
   type Card,
   type Member,
+  type TeamMember,
 } from "./data";
 import type { LogOverlay } from "./state";
 import {
@@ -228,7 +229,7 @@ export function LogChatSheet({
 }
 
 /** Inline "ⓘ Who's on it?" that expands a short list. */
-function InfoToggle({ title, items }: { title: string; items: string[] }) {
+function InfoToggle({ title, items }: { title: string; items: TeamMember[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -238,15 +239,22 @@ function InfoToggle({ title, items }: { title: string; items: string[] }) {
         onClick={() => setOpen((value) => !value)}
         className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 align-baseline font-bold text-ink underline-offset-4 hover:underline"
       >
-        <span className="grid size-4 place-items-center self-center rounded-full bg-ink/[0.08]">
-          <InfoIcon />
+        <span className="self-center text-muted">
+          <InfoIcon size={16} />
         </span>
         Who&apos;s on it?
       </button>
       {open ? (
         <span className="mt-2 block rounded-[12px] bg-surface-muted px-4 py-3">
           <span className="block text-sm font-bold text-muted">{title}</span>
-          <span className="mt-1 block text-base leading-[1.6] text-ink">{items.join(", ")}</span>
+          <span className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            {items.map((person) => (
+              <span key={person.name} className="block leading-tight">
+                <span className="block text-base font-bold text-ink">{person.name}</span>
+                <span className="block text-sm text-muted">{person.role}</span>
+              </span>
+            ))}
+          </span>
         </span>
       ) : null}
     </>

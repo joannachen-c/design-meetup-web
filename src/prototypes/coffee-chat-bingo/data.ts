@@ -94,21 +94,20 @@ export type Square = {
   /** Optional link under the detail (e.g. to the team section on Home). */
   link?: { label: string; to: "team" };
   /** Extra context behind an ⓘ button on the square and in the log form. */
-  info?: { title: string; items: string[] };
+  info?: { title: string; items: TeamMember[] };
 };
 
-/**
- * Core team, for the "On the DM team" square. Last names for Michelle and
- * Yufei still need confirming before launch.
- */
-export const CORE_TEAM = [
-  "Ilyssa Yan",
-  "Brandon Lee",
-  "Joanna Chen",
-  "Michelle",
-  "Matthew Hope",
-  "Yufei",
-  "Emily Shen",
+export type TeamMember = { name: string; role: string };
+
+/** Core team, for the "On the DM team" square. */
+export const CORE_TEAM: TeamMember[] = [
+  { name: "Ilyssa Yan", role: "Co-founder" },
+  { name: "Brandon Lee", role: "Co-founder" },
+  { name: "Joanna Chen", role: "Events & Partnerships" },
+  { name: "Michelle Liu", role: "Events & Partnerships" },
+  { name: "Yufei Wang", role: "Graphics" },
+  { name: "Matthew Hope", role: "Graphics" },
+  { name: "Emily Shen", role: "Head of Community" },
 ];
 
 // 4×4: a row, column or diagonal is 4 chats, which is doable in one season.

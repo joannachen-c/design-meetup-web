@@ -38,15 +38,17 @@ export function BingoBoard({
   const winning = new Set(completedLines(card).flat());
 
   return (
-    <div className="relative isolate overflow-hidden rounded-[22px] bg-white p-2 shadow-[0_20px_48px_rgb(18_24_38/0.1),inset_0_0_0_1px_rgb(18_24_38/0.07)] sm:rounded-[28px] sm:p-5">
-      <img
-        src="/design-meetup-stamp.png"
-        alt=""
-        aria-hidden
-        width={420}
-        height={420}
-        className="pointer-events-none absolute -right-[8%] -bottom-[14%] -z-10 w-[55%] opacity-[0.035]"
-      />
+    <div className="relative isolate rounded-[22px] bg-white p-2 shadow-[0_20px_48px_rgb(18_24_38/0.1),inset_0_0_0_1px_rgb(18_24_38/0.07)] sm:rounded-[28px] sm:p-5">
+      {/* Only the watermark is clipped, so popovers (team info) can spill past the card. */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+        <img
+          src="/design-meetup-stamp.png"
+          alt=""
+          width={420}
+          height={420}
+          className="absolute -right-[8%] -bottom-[14%] w-[55%] opacity-[0.035]"
+        />
+      </span>
       <div
         role="grid"
         aria-label="Coffee chat bingo card"
@@ -221,24 +223,27 @@ function SquareInfo({ square, dark }: { square: Square; dark: boolean }) {
     <span ref={ref} className="absolute top-1 right-1 z-10 sm:top-3 sm:right-3">
       <button
         type="button"
-        aria-label={`${info.title}: see who`}
+        aria-label={`${info.title}: who’s on it`}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className={[
-          "grid size-5 cursor-pointer place-items-center rounded-full border-0 transition-colors sm:size-8",
-          dark
-            ? "bg-white/15 text-white hover:bg-white/25"
-            : "bg-ink/[0.06] text-ink hover:bg-ink/[0.12]",
+          "grid size-5 cursor-pointer place-items-center rounded-full border-0 bg-transparent transition-colors sm:size-8",
+          dark ? "text-white/80 hover:bg-white/15 hover:text-white" : "text-muted hover:bg-ink/[0.06] hover:text-ink",
         ].join(" ")}
       >
-        <InfoIcon />
+        <span className="sm:hidden">
+          <InfoIcon size={14} />
+        </span>
+        <span className="max-sm:hidden">
+          <InfoIcon size={20} />
+        </span>
       </button>
       <AnimatePresence>
         {open ? (
           <motion.span
             role="dialog"
             aria-label={info.title}
-            className="absolute right-0 bottom-full mb-2 block w-[220px] origin-bottom-right rounded-[14px] bg-white p-4 text-left shadow-[0_12px_32px_rgb(18_24_38/0.16)] ring-1 ring-black/5"
+            className="absolute right-0 bottom-full mb-2 block w-[248px] origin-bottom-right rounded-[14px] bg-white p-4 text-left shadow-[0_12px_32px_rgb(18_24_38/0.16)] ring-1 ring-black/5"
             initial={reduce ? false : { opacity: 0, scale: 0.96, y: 4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 4 }}
@@ -250,13 +255,11 @@ function SquareInfo({ square, dark }: { square: Square; dark: boolean }) {
             <span className="block text-sm font-bold text-muted">
               {info.title}
             </span>
-            <span className="mt-2 grid gap-1">
-              {info.items.map((item) => (
-                <span
-                  key={item}
-                  className="block text-base leading-snug text-ink"
-                >
-                  {item}
+            <span className="mt-3 grid gap-2.5">
+              {info.items.map((person) => (
+                <span key={person.name} className="block leading-tight">
+                  <span className="block text-base font-bold text-ink">{person.name}</span>
+                  <span className="block text-sm text-muted">{person.role}</span>
                 </span>
               ))}
             </span>

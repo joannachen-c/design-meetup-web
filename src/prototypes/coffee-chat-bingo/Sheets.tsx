@@ -354,7 +354,7 @@ export function HowToSheet({ onClose }: { onClose: () => void }) {
 
       <h3 className="m-0 mt-8 mb-3 text-lg font-bold tracking-[-0.03em]">Rules</h3>
       <ul className="m-0 grid list-disc gap-1.5 pl-5 text-base leading-[1.5] text-muted marker:text-subtle">
-        <li>Open to paying members, {SEASON.range}.</li>
+        <li>Open to internal community members, {SEASON.range}.</li>
         <li>New connections only. People you&apos;d already talked to don&apos;t count.</li>
         <li>One person per square, and each person once per season.</li>
         <li>Four in a row, column or diagonal is a bingo.</li>

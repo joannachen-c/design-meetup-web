@@ -36,7 +36,7 @@ import {
 } from "./membership-store";
 import { sendGraduationUpgradeEmail } from "./welcome-email";
 
-const DEMO_EMAIL = "demo@designmeetup.info";
+export const DEMO_EMAIL = "demo@designmeetup.info";
 
 const TABLES_RECHECK_MS = 30_000;
 let supabaseTablesReady: boolean | null = null;

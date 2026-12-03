@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { PortalHeader } from "@/components/portal/PortalHeader";
 import { requireUser } from "@/lib/auth";
+import { bingoVisible, listBingoNotifications } from "@/lib/bingo-service";
 import { displayNameFromEmail } from "@/lib/membership";
 import {
   ensureProfile,
@@ -28,6 +29,9 @@ export default async function PortalLayout({
     displayNameFromEmail(user.email || "member");
   const paid = await userHasPortalAccess(user.id);
   const organizer = await isOrganizerSession(user);
+  // Coffee Chat Bingo: organizers see it before launch (COFFEE_CHAT_BINGO=on).
+  const bingo = paid && (await bingoVisible(organizer));
+  const notifications = bingo ? await listBingoNotifications(user.id) : [];
 
   return (
     <div className="flex min-h-dvh flex-col bg-surface text-ink">
@@ -36,6 +40,8 @@ export default async function PortalLayout({
         avatarUrl={profile?.avatarUrl ?? null}
         paid={paid}
         organizer={organizer}
+        bingo={bingo}
+        notifications={notifications}
       />
       {children}
     </div>

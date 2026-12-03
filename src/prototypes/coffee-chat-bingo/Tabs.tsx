@@ -3,8 +3,8 @@
 import { MemberIdCard } from "@/components/portal/MemberIdCard";
 import { Primary } from "@/components/Primary";
 import { BingoBoard, MiniBoard } from "./BingoBoard";
-import { CHANNEL, SEASON, SQUARES, memberSinceLabel, type Card, type Member } from "./data";
-import { GiftIcon, QuestionIcon, SlackHashIcon } from "./ui";
+import { SEASON, SQUARES, memberSinceLabel, type Card, type Member } from "./data";
+import { GiftIcon, QuestionIcon } from "./ui";
 
 const gutter = "w-full px-[clamp(20px,6vw,96px)] pt-[clamp(32px,5vw,64px)] pb-40";
 const heading =
@@ -147,13 +147,6 @@ export function BingoTab({
         </div>
 
         <BingoBoard card={card} onSquare={onSquare} celebrate={celebrate} />
-
-        <div className="mt-6 flex justify-center">
-          <Primary variant="ink" className="gap-2" onClick={() => undefined}>
-            <SlackHashIcon />
-            {CHANNEL} channel
-          </Primary>
-        </div>
       </div>
     </main>
   );

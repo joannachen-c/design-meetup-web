@@ -46,6 +46,7 @@ export function LogChatSheet({
   onSubmit,
   onClose,
   onSeeOtherSide,
+  onMeetTeam,
 }: {
   overlay: LogOverlay;
   viewer: Member;
@@ -54,6 +55,7 @@ export function LogChatSheet({
   onSubmit: () => void;
   onClose: () => void;
   onSeeOtherSide?: () => void;
+  onMeetTeam?: () => void;
 }) {
   const square = squareById(overlay.squareId);
   const picked = overlay.memberId ? memberById(overlay.memberId) : null;
@@ -93,8 +95,23 @@ export function LogChatSheet({
 
   return (
     <Sheet open onClose={onClose} title="Log a coffee chat">
-      <div className="-mt-3 mb-6">
+      <div className="-mt-3 mb-6 grid gap-2">
         <SquareTag>{square.label}</SquareTag>
+        <p className="m-0 text-sm leading-[1.5] text-muted">
+          {square.detail}
+          {square.link && onMeetTeam ? (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={onMeetTeam}
+                className="cursor-pointer border-0 bg-transparent p-0 font-bold text-ink underline underline-offset-4"
+              >
+                {square.link.label} ↓
+              </button>
+            </>
+          ) : null}
+        </p>
       </div>
 
       <div className="grid gap-5">

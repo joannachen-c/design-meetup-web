@@ -155,7 +155,7 @@ export const SCENARIOS: Scenario[] = [
     id: "progress",
     group: "Bingo tab",
     label: "In progress",
-    note: "Five chats crossed off, one pending. One square from a bingo on the top row.",
+    note: "Five chats crossed off plus the free space, one pending. One square from a bingo on the top row.",
     build: () => base(),
   },
   {
@@ -176,7 +176,7 @@ export const SCENARIOS: Scenario[] = [
     id: "log-form",
     group: "Log a chat",
     label: "1 · The form",
-    note: "Tap an open square. Three things on one screen: who, when, and a photo.",
+    note: "Tap an open square. It says what counts, then three things on one screen: who, when, and a photo.",
     build: () => ({ ...base(), overlay: log({}) }),
   },
   {
@@ -266,7 +266,7 @@ export const SCENARIOS: Scenario[] = [
         notifications: {
           ...state.notifications,
           [ME_ID]: [
-            { id: "d1", kind: "declined", fromId: "hannah", squareId: "after", time: "Just now", unread: true },
+            { id: "d1", kind: "declined", fromId: "hannah", squareId: "bigtech", time: "Just now", unread: true },
             ...state.notifications[ME_ID],
           ],
         },

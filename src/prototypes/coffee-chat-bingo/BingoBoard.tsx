@@ -12,8 +12,9 @@ const PENDING_PILL = "inline-flex w-fit items-center rounded-full bg-[#ffd66b] f
  * The bingo card. States, from quiet to loud:
  *   open     → dotted outline, invites a tap
  *   pending  → warm amber, "Pending" pill under the name
- *   approved → neon lime, black text, big check
+ *   approved → neon lime, black text, big check (bottom right)
  *   bingo    → black, lime check (the winning line)
+ * "Free space" is pre-filled for everyone.
  */
 export function BingoBoard({
   card,
@@ -41,10 +42,13 @@ export function BingoBoard({
         {SQUARES.map((square, index) => {
           const fill = card[square.id];
           const member = fill ? memberById(fill.memberId) : null;
-          const state = !fill ? "open" : fill.status === "pending" ? "pending" : winning.has(index) ? "bingo" : "approved";
+          const done = square.free || fill?.status === "approved";
+          const state = done ? (winning.has(index) ? "bingo" : "approved") : fill ? "pending" : "open";
+          const dark = state === "bingo";
 
-          const label =
-            state === "open"
+          const label = square.free
+            ? `${square.label}, already crossed off`
+            : state === "open"
               ? `${square.label}, open. Log a chat.`
               : state === "pending"
                 ? `${square.label}, pending approval from ${member!.name}`
@@ -56,15 +60,16 @@ export function BingoBoard({
               type="button"
               role="gridcell"
               aria-label={label}
-              onClick={() => onSquare?.(square.id)}
+              title={square.detail}
+              onClick={() => (square.free ? undefined : onSquare?.(square.id))}
               initial={false}
-              animate={celebrate && state === "bingo" && !reduce ? { scale: [1, 1.07, 1] } : { scale: 1 }}
+              animate={celebrate && dark && !reduce ? { scale: [1, 1.07, 1] } : { scale: 1 }}
               transition={{ duration: 0.5, delay: celebrate ? (index % 4) * 0.09 : 0 }}
               className={[
                 "relative flex aspect-square min-w-0 flex-col justify-between overflow-hidden rounded-[12px] p-1.5 text-left transition-[background-color,border-color,transform] duration-200 ease-out sm:rounded-[20px] sm:p-4",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                 state === "open"
-                  ? "cursor-pointer border-[1.5px] border-dashed border-gray-300 sm:border-2 bg-white hover:border-gray-400 hover:bg-surface-muted active:scale-[0.97]"
+                  ? "cursor-pointer border-[1.5px] border-dashed border-gray-300 bg-white hover:border-gray-400 hover:bg-surface-muted active:scale-[0.97] sm:border-2"
                   : state === "pending"
                     ? `cursor-default ${PENDING_SQUARE}`
                     : state === "approved"
@@ -72,65 +77,76 @@ export function BingoBoard({
                       : "cursor-default border-0 bg-ink",
               ].join(" ")}
             >
+              {/* The prompt is the hero of each square. */}
               <span
                 className={[
-                  "line-clamp-4 text-[10px] leading-[1.15] font-bold tracking-[-0.01em] [overflow-wrap:anywhere] hyphens-auto sm:line-clamp-3 sm:text-base sm:leading-tight sm:[overflow-wrap:normal]",
-                  state === "bingo" ? "text-white" : "text-ink",
-                  state === "approved" || state === "bingo" ? "pr-3.5 sm:pr-9" : "",
+                  "line-clamp-3 text-[12px] leading-[1.1] font-bold tracking-[-0.02em] [overflow-wrap:anywhere] text-balance",
+                  "sm:text-[clamp(1rem,1.9vw,1.375rem)] sm:leading-[1.1] sm:tracking-[-0.035em] sm:[overflow-wrap:normal]",
+                  dark ? "text-white" : "text-ink",
                 ].join(" ")}
               >
                 {square.label}
               </span>
 
-              {state === "open" ? (
-                <span className="grid size-8 place-items-center self-end rounded-full bg-surface-muted text-muted max-sm:hidden">
-                  <PlusIcon />
-                </span>
-              ) : null}
-
-              {state === "approved" || state === "bingo" ? (
-                <span
-                  aria-hidden
-                  className={[
-                    "absolute top-1 right-1 grid size-4 place-items-center rounded-full sm:top-3 sm:right-3 sm:size-8",
-                    state === "bingo" ? "bg-accent-primary text-ink" : "bg-ink text-accent-primary",
-                  ].join(" ")}
-                >
-                  <span className="sm:hidden">
-                    <CheckIcon size={10} />
-                  </span>
-                  <span className="max-sm:hidden">
-                    <CheckIcon size={18} />
-                  </span>
-                </span>
-              ) : null}
-
-              {member && fill ? (
+              {/* Footer: who (left) + status (right), so nothing crowds the prompt. */}
+              <span className="flex min-w-0 items-end justify-between gap-1.5 sm:gap-2">
                 <span className="flex min-w-0 items-center gap-2">
-                  {/* Phones: avatar for done squares, a small pill for pending ones. */}
-                  {state === "pending" ? (
-                    <span className={`${PENDING_PILL} px-1.5 py-1 text-[9px] sm:hidden`}>Pending</span>
-                  ) : (
-                    <Avatar member={member} size={20} className="sm:hidden" />
-                  )}
-                  <Avatar member={member} size={36} className="ring-2 ring-white/70 max-sm:hidden" />
-                  <span className="grid min-w-0 justify-items-start gap-1 max-sm:hidden">
-                    <span className={`block max-w-full truncate text-base font-bold leading-tight ${state === "bingo" ? "text-white" : "text-ink"}`}>
-                      {firstName(member)}
-                    </span>
-                    {state === "pending" ? (
-                      <span className={`${PENDING_PILL} gap-1 px-2.5 py-1 text-xs`}>
-                        <ClockIcon />
-                        Pending
+                  {square.free ? (
+                    <img
+                      src="/design-meetup-logo.png"
+                      alt=""
+                      width={36}
+                      height={36}
+                      className="size-[18px] shrink-0 rounded-full ring-2 ring-white/70 sm:size-9"
+                    />
+                  ) : member && fill ? (
+                    <>
+                      {state === "pending" ? (
+                        <span className={`${PENDING_PILL} px-1.5 py-1 text-[9px] sm:hidden`}>Pending</span>
+                      ) : (
+                        <Avatar member={member} size={18} className="sm:hidden" />
+                      )}
+                      <Avatar member={member} size={36} className="ring-2 ring-white/70 max-sm:hidden" />
+                      <span className="grid min-w-0 justify-items-start gap-1 max-sm:hidden">
+                        <span className={`block max-w-full truncate text-base font-bold leading-tight ${dark ? "text-white" : "text-ink"}`}>
+                          {firstName(member)}
+                        </span>
+                        {state === "pending" ? (
+                          <span className={`${PENDING_PILL} gap-1 px-2.5 py-1 text-xs`}>
+                            <ClockIcon />
+                            Pending
+                          </span>
+                        ) : (
+                          <span className={`block text-sm leading-tight ${dark ? "text-white/60" : "text-ink/60"}`}>
+                            {fill.date}
+                          </span>
+                        )}
                       </span>
-                    ) : (
-                      <span className={`block text-sm leading-tight ${state === "bingo" ? "text-white/60" : "text-ink/60"}`}>
-                        {fill.date}
-                      </span>
-                    )}
-                  </span>
+                    </>
+                  ) : null}
                 </span>
-              ) : null}
+
+                {state === "approved" || state === "bingo" ? (
+                  <span
+                    aria-hidden
+                    className={[
+                      "grid size-[18px] shrink-0 place-items-center rounded-full sm:size-9",
+                      dark ? "bg-accent-primary text-ink" : "bg-ink text-accent-primary",
+                    ].join(" ")}
+                  >
+                    <span className="sm:hidden">
+                      <CheckIcon size={11} />
+                    </span>
+                    <span className="max-sm:hidden">
+                      <CheckIcon size={20} />
+                    </span>
+                  </span>
+                ) : state === "open" ? (
+                  <span className="ml-auto grid size-8 shrink-0 place-items-center rounded-full bg-surface-muted text-muted max-sm:hidden">
+                    <PlusIcon />
+                  </span>
+                ) : null}
+              </span>
             </motion.button>
           );
         })}
@@ -145,7 +161,7 @@ export function MiniBoard({ card }: { card: Card }) {
   return (
     <div className="grid w-fit shrink-0 grid-cols-4 gap-1.5" aria-hidden>
       {SQUARES.map((square, index) => {
-        const fill = card[square.id];
+        const fill = square.free ? ({ status: "approved" } as const) : card[square.id];
         return (
           <span
             key={square.id}

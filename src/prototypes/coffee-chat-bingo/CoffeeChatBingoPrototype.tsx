@@ -154,6 +154,12 @@ export function CoffeeChatBingoPrototype() {
             }))
           }
           onSeeOtherSide={overlay.memberId === APPROVER_ID ? () => goTo("bell") : undefined}
+          onMeetTeam={() => {
+            update((s) => ({ ...s, overlay: null, tab: "home" }));
+            requestAnimationFrame(() =>
+              setTimeout(() => document.getElementById("team")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60),
+            );
+          }}
         />
       ) : null}
 

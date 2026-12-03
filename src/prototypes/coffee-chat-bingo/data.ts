@@ -13,7 +13,7 @@ export type Member = {
   position: string | null;
   company: string | null;
   cohort: number | null;
-  /** YYYY-MM, used for "joined after you" and the card's "member since". */
+  /** YYYY-MM, for the card's "member since". */
   joined: string;
   student?: boolean;
   website?: string;
@@ -86,40 +86,47 @@ export function memberSinceLabel(joined: string) {
   );
 }
 
-// People the pairing bot matched with Emily this season (#intro-pairings and
-// regional). In the real build this comes from the bot's history.
-const INTRO_PAIRED = new Set(["jordan", "sam", "maya"]);
-const REGIONAL_PAIRED = new Set(["sofia", "ethan"]);
-
 export type Square = {
   id: string;
   label: string;
-  /** One line shown when logging, and as the directory filter's name. */
+  /** Shown when logging a chat, so people know what counts. */
   detail: string;
-  fits: (member: Member, me: Member) => boolean;
+  /** Optional link under the detail (e.g. to the team section on Home). */
+  link?: { label: string; to: "team" };
+  /** Pre-filled for everyone. */
+  free?: boolean;
 };
 
+/** Core team, for the "On the DM team" square. Swap in real names before launch. */
+export const CORE_TEAM = ["Ilyssa", "Brandon", "Joanna", "Michelle", "Matthew", "Yufei", "Emily"];
+
 // 4×4: a row, column or diagonal is 4 chats, which is doable in one season.
+// "Free space" sits on the anti-diagonal so everyone starts one square in.
 export const SQUARES: Square[] = [
-  { id: "city", label: "Different city", detail: "Lives somewhere other than you", fits: (m, me) => m.city !== me.city },
-  { id: "school", label: "Different school", detail: "Went to a different school", fits: (m, me) => Boolean(m.school) && m.school !== me.school },
-  { id: "cohort0", label: "Cohort 0", detail: "One of the first members", fits: (m) => m.cohort === 0 },
-  { id: "founder", label: "A founder", detail: "Started their own company", fits: (m) => Boolean(m.tags?.includes("founder")) },
+  { id: "city", label: "Different city", detail: "Lives somewhere other than you. Video calls count." },
+  { id: "school", label: "Different school", detail: "Went to (or goes to) a different school than you." },
+  { id: "cohort0", label: "Cohort 0", detail: "One of Design Meetup’s first members." },
+  { id: "founder", label: "Startup founder", detail: "Started their own company, or is building one now." },
 
-  { id: "after", label: "Joined after you", detail: "Newer to Design Meetup than you", fits: (m, me) => m.joined > me.joined },
-  { id: "startup", label: "Works at a startup", detail: "On a small, early team", fits: (m) => Boolean(m.tags?.includes("startup")) },
-  { id: "engpm", label: "Engineer or PM", detail: "Not a designer by title", fits: (m) => Boolean(m.tags?.some((tag) => tag === "eng" || tag === "pm")) },
-  { id: "abroad", label: "Lives outside the US", detail: "Based in another country", fits: (m) => m.country !== "US" },
+  { id: "designeng", label: "Design engineer", detail: "Designs and codes. Vibe coding counts." },
+  { id: "startup", label: "Works at a startup", detail: "On a small, early team." },
+  { id: "free", label: "Free space", detail: "On the house. Everyone starts with this one.", free: true },
+  { id: "abroad", label: "Lives abroad", detail: "Based outside the US." },
 
-  { id: "intro", label: "Met via #intro-pairings", detail: "The bot paired you this season", fits: (m) => INTRO_PAIRED.has(m.id) },
-  { id: "regional", label: "Met via regional pairing", detail: "An in-person group from your hub", fits: (m) => REGIONAL_PAIRED.has(m.id) },
-  { id: "advisor", label: "A Board advisor", detail: "On the Board of Advisors", fits: (m) => Boolean(m.tags?.includes("advisor")) },
-  { id: "switched", label: "Switched into design", detail: "Came to design from another field", fits: (m) => Boolean(m.tags?.includes("switched")) },
+  { id: "intro", label: "#intro-pairings match", detail: "Someone the bot paired you with this season." },
+  { id: "switched", label: "Switched into design", detail: "Came from a non-traditional background: architecture, engineering, business, anything." },
+  { id: "bigtech", label: "Big tech designer", detail: "Designs at a big tech company. Ask what it’s really like." },
+  { id: "irl", label: "Met in person", detail: "An IRL chat: coffee, a walk, a bakery date." },
 
-  { id: "student", label: "A student", detail: "Still in school", fits: (m) => Boolean(m.student) },
-  { id: "side", label: "Shipped a side project", detail: "Built something on their own time", fits: (m) => Boolean(m.tags?.includes("side-project")) },
-  { id: "organizer", label: "An organizer", detail: "Helps run Design Meetup", fits: (m) => Boolean(m.tags?.includes("organizer")) },
-  { id: "wild", label: "Wildcard", detail: "Anyone you haven't met yet", fits: () => true },
+  { id: "posts", label: "Posts their work", detail: "Shares their design work on X, LinkedIn, Instagram or a blog." },
+  { id: "side", label: "Shipped a side project", detail: "Built and launched something on their own time." },
+  {
+    id: "organizer",
+    label: "On the DM team",
+    detail: `Anyone who helps run Design Meetup. This includes the core team: ${CORE_TEAM.slice(0, -1).join(", ")} and ${CORE_TEAM.at(-1)}.`,
+    link: { label: "Meet the team", to: "team" },
+  },
+  { id: "niche", label: "Same niche obsession", detail: "Find the game, show, snack or hobby you’re both way too into." },
 ];
 
 export const squareById = (id: string) => SQUARES.find((square) => square.id === id)!;
@@ -135,8 +142,11 @@ export type Fill = {
 export type Card = Record<string, Fill>;
 
 /** Every completed row, column and diagonal, as lists of square indexes. */
+export const isDone = (card: Card, index: number) =>
+  Boolean(SQUARES[index].free) || card[SQUARES[index].id]?.status === "approved";
+
 export function completedLines(card: Card): number[][] {
-  const done = (index: number) => card[SQUARES[index].id]?.status === "approved";
+  const done = (index: number) => isDone(card, index);
   const lines: number[][] = [];
   for (let i = 0; i < SIZE; i += 1) {
     lines.push(Array.from({ length: SIZE }, (_, j) => i * SIZE + j));
@@ -145,24 +155,6 @@ export function completedLines(card: Card): number[][] {
   lines.push(Array.from({ length: SIZE }, (_, i) => i * SIZE + i));
   lines.push(Array.from({ length: SIZE }, (_, i) => i * SIZE + (SIZE - 1 - i)));
   return lines.filter((line) => line.every(done));
-}
-
-/** How many more approvals the closest line needs. */
-export function squaresToBingo(card: Card) {
-  const done = (index: number) => card[SQUARES[index].id]?.status === "approved";
-  let best = SIZE;
-  for (let i = 0; i < SIZE; i += 1) {
-    const row = Array.from({ length: SIZE }, (_, j) => i * SIZE + j);
-    const col = Array.from({ length: SIZE }, (_, j) => j * SIZE + i);
-    for (const line of [row, col]) best = Math.min(best, line.filter((x) => !done(x)).length);
-  }
-  for (const line of [
-    Array.from({ length: SIZE }, (_, i) => i * SIZE + i),
-    Array.from({ length: SIZE }, (_, i) => i * SIZE + (SIZE - 1 - i)),
-  ]) {
-    best = Math.min(best, line.filter((x) => !done(x)).length);
-  }
-  return best;
 }
 
 export const SEASON = { name: "Winter ’27", range: "Jan 4 – Mar 31, 2027" };
@@ -182,7 +174,7 @@ export const EMILY_IN_PROGRESS: Card = {
 
 export const MAYA_CARD: Card = {
   cohort0: { memberId: "grace", status: "approved", date: "Jan 16" },
-  engpm: { memberId: "marcus", status: "approved", date: "Jan 25" },
+  designeng: { memberId: "arjun", status: "approved", date: "Jan 25" },
   abroad: { memberId: "leo", status: "approved", date: "Feb 1" },
 };
 

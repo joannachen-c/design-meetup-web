@@ -3,15 +3,15 @@
 import { MemberIdCard } from "@/components/portal/MemberIdCard";
 import { Primary } from "@/components/Primary";
 import { BingoBoard, MiniBoard } from "./BingoBoard";
-import { SEASON, SQUARES, memberSinceLabel, type Card, type Member } from "./data";
+import { SEASON, SQUARES, isDone, memberSinceLabel, type Card, type Member } from "./data";
 import { GiftIcon, QuestionIcon } from "./ui";
 
 const gutter = "w-full px-[clamp(20px,6vw,96px)] pt-[clamp(32px,5vw,64px)] pb-40";
 const heading =
   "m-0 text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-[1.02] tracking-[-0.06em] text-balance";
 
-export const filledCount = (card: Card) =>
-  Object.values(card).filter((fill) => fill.status === "approved").length;
+/** Crossed-off squares, free space included. */
+export const filledCount = (card: Card) => SQUARES.filter((_, index) => isDone(card, index)).length;
 
 /** Round "bingo" stamp, shown on member cards for the season. */
 export function BingoStamp({ size = 76, className = "" }: { size?: number; className?: string }) {
@@ -101,6 +101,10 @@ export function HomeTab({
       <ExistingBlock label="Join the Slack (existing)" />
       <h2 className="m-0 mt-12 mb-6 text-xl font-bold tracking-[-0.04em]">Membership</h2>
       <ExistingBlock label="Membership plans + billing (existing)" tall />
+      <section id="team" className="mt-12 scroll-mt-6">
+        <h2 className="m-0 mb-6 text-xl font-bold tracking-[-0.04em]">About Design Meetup</h2>
+        <ExistingBlock label="General Design Meetup info + the team (existing)" tall />
+      </section>
     </main>
   );
 }

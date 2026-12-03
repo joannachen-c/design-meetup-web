@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { NotificationBell } from "@/components/bingo/NotificationBell";
 import { AvatarImage } from "@/components/portal/AvatarImage";
+import type { BingoNotification } from "@/lib/bingo";
 import { logoutAction } from "@/lib/auth-actions";
 
 const memberNav = [
@@ -15,6 +17,10 @@ const organizerNav = [
   ...memberNav,
   { href: "/portal/planning", label: "Planning" },
 ];
+const bingoTab = { href: "/portal/bingo", label: "Bingo" };
+
+/** Bingo sits right after Community while a season is visible. */
+const withBingo = (items: typeof memberNav) => [...items.slice(0, 2), bingoTab, ...items.slice(2)];
 
 function Avatar({ url }: { url?: string | null }) {
   const [failed, setFailed] = useState<string | null>(null);
@@ -36,17 +42,24 @@ export function PortalHeader({
   avatarUrl,
   paid = true,
   organizer = false,
+  bingo = false,
+  notifications = [],
 }: {
   displayName: string;
   avatarUrl?: string | null;
   paid?: boolean;
   organizer?: boolean;
+  bingo?: boolean;
+  notifications?: BingoNotification[];
 }) {
   const pathname = usePathname();
   // Portal pages other than subscribe already redirect unpaid members, and the
   // layout can check access before a Checkout return has synced membership.
   const showMemberNav = paid || !pathname.startsWith("/portal/subscribe");
   const nav = organizer ? organizerNav : memberNav;
+  const tabs = bingo ? withBingo(nav) : nav;
+  // Three or more tabs don't fit beside the logo on phones: give them their own row.
+  const stackNav = tabs.length > 2;
   const navRef = useRef<HTMLElement>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(
     null,
@@ -95,7 +108,13 @@ export function PortalHeader({
   }, [pathname]);
 
   return (
-    <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 bg-surface px-[clamp(20px,6vw,96px)] py-[clamp(16px,2vw,24px)]">
+    <header
+      className={[
+        "grid grid-cols-[1fr_auto_1fr] items-center gap-4 bg-surface",
+        stackNav ? "max-[640px]:grid-cols-[1fr_auto] max-[640px]:gap-y-2" : "",
+        "px-[clamp(20px,6vw,96px)] py-[clamp(16px,2vw,24px)]",
+      ].join(" ")}
+    >
       <Link
         href="/"
         className="w-fit leading-[0] no-underline"
@@ -113,7 +132,10 @@ export function PortalHeader({
       {showMemberNav ? (
         <nav
           ref={navRef}
-          className="relative flex gap-1"
+          className={[
+            "relative flex gap-1",
+            stackNav ? "max-[640px]:col-span-2 max-[640px]:row-start-2" : "",
+          ].join(" ")}
           aria-label="Member portal"
         >
           {pill ? (
@@ -131,7 +153,7 @@ export function PortalHeader({
               }}
             />
           ) : null}
-          {nav.map((item) => {
+          {tabs.map((item) => {
             const active =
               item.href === "/portal"
                 ? pathname === "/portal"
@@ -154,9 +176,10 @@ export function PortalHeader({
       ) : (
         <span aria-hidden />
       )}
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center justify-end gap-2 max-[640px]:gap-1">
         {showMemberNav ? (
           <>
+            {bingo ? <NotificationBell notifications={notifications} /> : null}
             <Link
               href="/portal/profile"
               aria-current={

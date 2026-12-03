@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Toast } from "@/components/Toast";
+import { BingoPreview, TeamSection } from "@/components/bingo/BingoPreview";
+import { BingoStamp } from "@/components/bingo/BingoTab";
 import { ManageBillingButton } from "@/components/portal/ManageBillingButton";
 import { MemberIdCard } from "@/components/portal/MemberIdCard";
 import { SlackJoinCard } from "@/components/portal/SlackJoinCard";
 import { SubscribeButtons } from "@/components/portal/SubscribeButtons";
 import { requireUser } from "@/lib/auth";
+import { completedLines } from "@/lib/bingo";
+import { bingoVisible, getBingoCard } from "@/lib/bingo-service";
 import { cohortForMember } from "@/lib/approved-signups-store";
 import { cohortJoinedAt } from "@/lib/cohort";
 import { shouldApplyCompCoupon } from "@/lib/comp-membership";
@@ -23,6 +27,7 @@ import {
   syncMembershipFromCheckoutSession,
   userHasPortalAccess,
 } from "@/lib/membership-service";
+import { isOrganizerSession } from "@/lib/portal-access";
 import { memberSinceLabel } from "@/lib/slack-join-dates";
 import { getSlackJoinedAt } from "@/lib/slack-members";
 
@@ -70,6 +75,12 @@ export default async function PortalHomePage({
     cohortJoinedAt(cohort) ?? (await getSlackJoinedAt(memberEmail));
   const memberSince = memberSinceLabel(joinedAt, profile?.createdAt);
   const hasJoinedSlack = Boolean(await getSlackJoinedAt(memberEmail));
+  const bingo = await bingoVisible(await isOrganizerSession(user));
+  const bingoEntries = bingo ? await getBingoCard(user.id) : [];
+  const bingoWinner =
+    completedLines(
+      bingoEntries.filter((entry) => entry.status === "approved").map((entry) => entry.squareId),
+    ).length > 0;
 
   const renews = membership?.currentPeriodEnd
     ? new Intl.DateTimeFormat("en-US", {
@@ -123,7 +134,7 @@ export default async function PortalHomePage({
             {firstName}.
           </h1>
         </div>
-        <div className="w-full shrink-0 lg:w-[540px]">
+        <div className="relative w-full shrink-0 lg:w-[540px]">
           <MemberIdCard
             displayName={displayName}
             avatarUrl={profile?.avatarUrl ?? null}
@@ -141,8 +152,13 @@ export default async function PortalHomePage({
             memberSince={memberSince}
             cohort={cohort}
           />
+          {bingoWinner ? (
+            <BingoStamp className="pointer-events-none absolute -top-5 -right-3 z-10 sm:-right-5" />
+          ) : null}
         </div>
       </div>
+
+      {bingo ? <BingoPreview entries={bingoEntries} /> : null}
 
       <div className="mb-12 lg:mb-16">
         <SlackJoinCard joined={hasJoinedSlack} />
@@ -187,6 +203,8 @@ export default async function PortalHomePage({
           ))}
         </div>
       ) : null}
+
+      {bingo ? <TeamSection /> : null}
     </main>
   );
 }

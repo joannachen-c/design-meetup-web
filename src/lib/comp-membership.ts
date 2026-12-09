@@ -107,6 +107,7 @@ const COMP_MEMBERSHIP_EMAILS = new Set<string>([
   "inquiries@adamho.com",
   "alizahunbaev@gmail.com",
   "elissafied@gmail.com",
+  "meganvphi@gmail.com",
 ]);
 
 export function parseCompEmails(raw: string | undefined | null) {

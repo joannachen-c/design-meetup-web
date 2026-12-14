@@ -152,8 +152,8 @@ type FocusCandidate = { gallery_images?: Array<{ image_url: string }> | null };
 
 // Shared seed placeholders live under /placeholders/ in storage, so they don't
 // count as an event's own photos.
-function hasOwnPhotos(event: FocusCandidate) {
-  return (event.gallery_images ?? []).some(
+function hasOwnPhotos(event: FocusCandidate | undefined) {
+  return (event?.gallery_images ?? []).some(
     (image) => !image.image_url.includes("/placeholders/"),
   );
 }

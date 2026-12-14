@@ -135,6 +135,9 @@ test("the opening slot is the sixth event, stepping back past empty galleries", 
   events[DEFAULT_FOCUS_SLOT + 1] = { gallery_images: [] };
   assert.equal(initialFocusIndex(events), 5);
 
+  // An empty archive (Supabase unreachable at build time) opens on 0.
+  assert.equal(initialFocusIndex([]), 0);
+
   // Short archives start from the first event.
   assert.equal(initialFocusIndex(events.slice(0, 5)), 0);
 });

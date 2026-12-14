@@ -110,16 +110,12 @@ test("a short archive still preloads every cover around the opening slot", () =>
   assert.equal(firstPaintCoverImages(events, 0).length, 2);
 });
 
-test("the opening slot steps right past events without photos of their own", () => {
+test("the opening slot is always the sixth event, photos or not", () => {
   const photos = [{ image_url: "https://cdn.example.com/recap.jpg" }];
-  const placeholders = [{ image_url: "https://cdn.example.com/placeholders/1.jpg" }];
   const events = Array.from({ length: 10 }, () => ({ gallery_images: [] }));
-  events[DEFAULT_FOCUS_SLOT] = { gallery_images: placeholders };
   events[DEFAULT_FOCUS_SLOT + 2] = { gallery_images: photos };
-  events[DEFAULT_FOCUS_SLOT - 1] = { gallery_images: photos };
-  assert.equal(initialFocusIndex(events), DEFAULT_FOCUS_SLOT + 2);
-
-  // Nothing to the right has photos: keep the default slot.
-  events[DEFAULT_FOCUS_SLOT + 2] = { gallery_images: [] };
+  assert.equal(DEFAULT_FOCUS_SLOT, 5);
   assert.equal(initialFocusIndex(events), DEFAULT_FOCUS_SLOT);
+  assert.equal(initialFocusIndex(events.slice(0, 6)), 5);
+  assert.equal(initialFocusIndex(events.slice(0, 5)), 0);
 });

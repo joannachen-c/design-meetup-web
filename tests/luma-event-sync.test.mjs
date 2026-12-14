@@ -59,6 +59,15 @@ test("planEventSync adds only ended events the site is missing", () => {
   ]);
 });
 
+test("planEventSync never re-adds events removed by hand", () => {
+  const plan = planEventSync(
+    [],
+    [lumaEvent("evt-kdcS2vk3bFHFrxP", "2026-10-12T22:00:00Z")],
+    now,
+  );
+  assert.deepEqual(plan.toAdd, []);
+});
+
 test("planEventSync is a no-op when the site is current", () => {
   const existing = [row("evt-a", "2026-10-22T22:00:00Z", 0)];
   const plan = planEventSync(
@@ -245,7 +254,7 @@ test("syncLumaEvents uses the official Luma API when a key is set", async () => 
       if (url.pathname === "/v1/events/get") {
         return new Response(
           JSON.stringify({
-            event: { description_md: "Join us for **cocoa**." },
+            event: { description_md: "Join us for **cocoa**.", visibility: "public" },
             hosts: [{ name: "Ilyssa Yan" }, { name: "Joanna Chen" }],
           }),
           { status: 200 },
@@ -274,4 +283,66 @@ test("syncLumaEvents uses the official Luma API when a key is set", async () => 
   assert.equal(inserted.summary_html, null);
   assert.ok(!("description_md" in inserted));
   assert.deepEqual(supabase.writes.updates, [{ id: "evt-old", sort_order: 1 }]);
+});
+
+test("syncLumaEvents skips private and members-only Luma events", async () => {
+  const supabase = fakeSupabase([]);
+  const listed = (id, visibility) => ({
+    event: {
+      api_id: id,
+      name: `Event ${id}`,
+      url: id,
+      cover_url: "https://images.lumacdn.com/uploads/x.jpg",
+      start_at: "2026-12-05T02:00:00.000Z",
+      end_at: "2026-12-05T05:00:00.000Z",
+      ...(visibility === undefined ? {} : { visibility }),
+    },
+  });
+  const detailVisibility = {
+    "evt-public": "public",
+    "evt-unlisted-in-list": "private",
+  };
+  const fetchImpl = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/v1/calendars/events/list") {
+      return new Response(
+        JSON.stringify({
+          entries: [
+            listed("evt-public", "public"),
+            listed("evt-private", "private"),
+            listed("evt-members", "members-only"),
+            listed("evt-unlisted-in-list"),
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.pathname === "/v1/events/get") {
+      const id = url.searchParams.get("event_id");
+      return new Response(
+        JSON.stringify({ event: { visibility: detailVisibility[id] } }),
+        { status: 200 },
+      );
+    }
+    if (url.hostname === "images.lumacdn.com") {
+      return new Response(new Uint8Array([1]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      });
+    }
+    return new Response("nope", { status: 404 });
+  };
+
+  const result = await syncLumaEvents({ supabase, lumaApiKey: "key", fetchImpl, now });
+
+  assert.equal(result.calendarEvents, 2);
+  assert.deepEqual(result.added.map((e) => e.id), ["evt-public"]);
+  assert.deepEqual(
+    result.skipped.map((e) => [e.id, e.visibility]),
+    [["evt-unlisted-in-list", "private"]],
+  );
+  assert.deepEqual(
+    supabase.writes.upserts.map((row) => row.luma_event_id),
+    ["evt-public"],
+  );
 });

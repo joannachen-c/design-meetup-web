@@ -13,6 +13,7 @@ import {
   tipTapToPlainText,
 } from "./lib/tiptap.mjs";
 import { applyPastTenseToEvent, eventHasEnded } from "./lib/past-tense.mjs";
+import { scrapeDescription } from "./lib/luma-description.mjs";
 
 config({ path: ".env.local" });
 config();
@@ -35,6 +36,8 @@ export {
   tipTapToHtml,
   tipTapToPlainText,
 };
+
+export { scrapeDescription };
 
 export {
   applyPastTenseToEvent,
@@ -59,72 +62,6 @@ export async function writeSummaryBundle(events) {
     "utf8",
   );
   return bundle;
-}
-
-function extractDescriptionMirror(html) {
-  const marker = '"description_mirror":';
-  const start = html.indexOf(marker);
-  if (start === -1) {
-    throw new Error("description_mirror not found in Luma HTML");
-  }
-
-  let index = start + marker.length;
-  while (index < html.length && /\s/.test(html[index])) index += 1;
-  if (html[index] !== "{") {
-    throw new Error("description_mirror is not an object");
-  }
-
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let cursor = index; cursor < html.length; cursor += 1) {
-    const char = html[cursor];
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (char === "\\") {
-        escaped = true;
-      } else if (char === '"') {
-        inString = false;
-      }
-      continue;
-    }
-    if (char === '"') {
-      inString = true;
-      continue;
-    }
-    if (char === "{") depth += 1;
-    if (char === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        return JSON.parse(html.slice(index, cursor + 1));
-      }
-    }
-  }
-
-  throw new Error("Failed to parse description_mirror JSON");
-}
-
-export async function scrapeDescription(lumaUrl, eventTitle = "") {
-  const response = await fetch(lumaUrl, {
-    headers: {
-      "user-agent":
-        "Mozilla/5.0 (compatible; DesignMeetupBot/1.0; +https://designmeetup.com)",
-      accept: "text/html,application/xhtml+xml",
-    },
-  });
-  if (!response.ok) {
-    throw new Error(`Failed to fetch ${lumaUrl}: ${response.status}`);
-  }
-  const html = await response.text();
-  const options = { eventTitle };
-  const doc = stripLiabilityContent(extractDescriptionMirror(html), options);
-  const summary = tipTapToPlainText(doc, options);
-  const summary_html = tipTapToHtml(doc, options);
-  if (!summary || !summary_html) {
-    throw new Error(`Empty summary for ${lumaUrl}`);
-  }
-  return { summary, summary_html };
 }
 
 async function refreshLocalSummaries() {

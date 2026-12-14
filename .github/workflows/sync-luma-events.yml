@@ -1,0 +1,70 @@
+name: Sync Luma events
+
+# Adds events that have ended on the Luma calendar to the site's past-events
+# shelf (Supabase `events`). Runs daily, after every production deploy, and on
+# demand. The work happens in /api/cron/sync-luma-events on Vercel, which has
+# the Supabase service key; this job only triggers it.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report what would be added without writing"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 14 * * *" # 07:00 PT
+  workflow_run:
+    workflows: ["Vercel Production"]
+    types: [completed]
+
+concurrency:
+  group: sync-luma-events
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Add new past events
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required secrets
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::VERCEL_TOKEN is not set. Add it under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Sync events from Luma
+        run: |
+          query=""
+          if [ "$DRY_RUN" = "true" ]; then query="?dry_run=1"; fi
+          code="$(curl -sS -o body.json -w "%{http_code}" -X POST --max-time 310 \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            -H "Accept: application/json" \
+            "https://design-meetup-web.vercel.app/api/cron/sync-luma-events${query}" || true)"
+          python3 - <<'PY' || cat body.json
+          import json
+          d = json.load(open("body.json"))
+          if d.get("error"):
+              print("Error:", d["error"])
+          print("Luma calendar {calendarEvents}, on site {siteEvents}, renumbered {renumbered}{dry}.".format(
+              dry=" (dry run)" if d.get("dryRun") else "",
+              **{k: d.get(k, "?") for k in ("calendarEvents", "siteEvents", "renumbered")}))
+          for e in d.get("added", []):
+              print("  + {title} ({date})".format(**e))
+          for e in d.get("failed", []):
+              print("  ! {title}: {error}".format(**e))
+          PY
+          if [ "$code" != "200" ]; then
+            echo "::error::Sync returned HTTP ${code:-000}"
+            exit 1
+          fi
+          if ! python3 -c 'import json,sys; sys.exit(0 if json.load(open("body.json")).get("ok") else 1)'; then
+            echo "::error::Some events failed to sync; the next run retries them."
+            exit 1
+          fi
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}

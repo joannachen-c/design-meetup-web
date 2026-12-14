@@ -10,7 +10,9 @@
  *   npm run sync:luma              # write past-events.json + summary bundle
  *   npm run sync:luma -- --dry-run # report only
  *
- * Publishing to Supabase is still `npm run seed:events`.
+ * Publishing to Supabase is still `npm run seed:events`. Production no longer
+ * depends on this: the daily Sync Luma events workflow adds new past events to
+ * Supabase directly (scripts/lib/luma-event-sync.mjs).
  */
 
 import { config } from "dotenv";

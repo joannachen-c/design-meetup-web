@@ -166,3 +166,12 @@ test("directory links are written out and never underlined", async () => {
   assert.doesNotMatch(client, />\s*Portfolio\s*</);
   assert.match(client, /linkLabel\(card\.links\.website\)/);
 });
+
+test("social marks share one 24-unit box, so they all render the same size", async () => {
+  const icons = await read("src/components/portal/SocialIcons.tsx");
+  assert.doesNotMatch(icons, /transform="[^"]*scale/);
+  for (const name of ["Instagram", "X", "LinkedIn", "YouTube", "GitHub"]) {
+    const icon = icons.slice(icons.indexOf(`export function ${name}Icon`));
+    assert.match(icon, /width="18"\s+height="18"\s+viewBox="0 0 24 24"/, name);
+  }
+});

@@ -9,13 +9,141 @@
  * non-Luma events (Partiful) stay exactly as they are.
  *
  * Runs daily from /api/cron/sync-luma-events, which GitHub Actions calls.
+ *
+ * Luma data comes from the official API (LUMA_API_KEY, already used for member
+ * approvals). The unauthenticated calendar JSON feed that sync:luma uses
+ * answers 429 to requests from Vercel, so it is only a fallback for local runs
+ * without a key.
  */
 
-import { fetchCalendarEvents, hasEnded, sortEvents } from "./luma-calendar.mjs";
+import {
+  coverImageUrl,
+  fetchCalendarEvents,
+  formatDateLabel,
+  formatHosts,
+  hasEnded,
+  sortEvents,
+} from "./luma-calendar.mjs";
 import { scrapeDescription } from "./luma-description.mjs";
 import { applyPastTenseToEvent } from "./past-tense.mjs";
 
 const COVER_BUCKET = "event-covers";
+const LUMA_API_BASE = "https://public-api.luma.com";
+
+function lumaEventUrl(url) {
+  if (!url) return null;
+  if (/^https?:\/\//.test(url)) {
+    try {
+      const parsed = new URL(url);
+      return `https://luma.com${parsed.pathname}`;
+    } catch {
+      return null;
+    }
+  }
+  return `https://luma.com/${url.replace(/^\//, "")}`;
+}
+
+function apiLocation(event) {
+  const type = event.location_type;
+  if (type && !["offline", "missing", "unknown"].includes(type)) return "Online";
+  const geo = event.geo_address_json ?? event.geo_address_info;
+  return geo?.city_state ?? geo?.city ?? geo?.region ?? null;
+}
+
+/** Flatten an official-API event into the shape the events table stores. */
+export function normalizeApiEvent(raw) {
+  const event = raw?.event ?? raw;
+  const id = event?.api_id ?? event?.id;
+  const luma_url = lumaEventUrl(event?.url);
+  if (!id || !event.name || !luma_url || !event.start_at) return null;
+  return {
+    luma_event_id: id,
+    luma_url,
+    title: event.name,
+    date_label: formatDateLabel(event.start_at, event.timezone),
+    starts_at: event.start_at,
+    ends_at: event.end_at ?? null,
+    timezone: event.timezone ?? null,
+    location: apiLocation(event),
+    hosts: formatHosts(raw?.hosts ?? event.hosts),
+    image_url: coverImageUrl(event.cover_url),
+    guest_count: 0,
+    description_md: event.description_md ?? null,
+  };
+}
+
+export function createLumaApi({ apiKey, fetchImpl = fetch }) {
+  async function get(path, query) {
+    const url = new URL(path, LUMA_API_BASE);
+    for (const [key, value] of query) url.searchParams.append(key, value);
+    for (let attempt = 1; ; attempt += 1) {
+      const response = await fetchImpl(url, {
+        headers: { accept: "application/json", "x-luma-api-key": apiKey },
+        cache: "no-store",
+      });
+      if (response.ok) return response.json();
+      if (response.status === 429 && attempt < 4) {
+        await new Promise((resolve) => setTimeout(resolve, 2 ** attempt * 1_000));
+        continue;
+      }
+      const error = new Error(`Luma GET ${url.pathname} returned ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+  }
+
+  return {
+    /** Every event on the calendar that has started before `before`. */
+    async listPastEvents(before) {
+      const events = [];
+      let cursor;
+      let includeView = true;
+      for (;;) {
+        const query = [
+          ["before", before.toISOString()],
+          ["pagination_limit", "100"],
+          ["sort_column", "start_at"],
+          ["sort_direction", "desc"],
+          // Include events other hosts manage that are listed on our calendar.
+          ["access", "manage"],
+          ...(includeView ? [["access", "view"]] : []),
+        ];
+        if (cursor) query.push(["pagination_cursor", cursor]);
+        let page;
+        try {
+          page = await get("/v1/calendars/events/list", query);
+        } catch (error) {
+          // Older keys may not accept access=view; fall back to managed events.
+          if (error.status === 400 && includeView && !cursor) {
+            includeView = false;
+            continue;
+          }
+          throw error;
+        }
+        for (const entry of page.entries ?? []) {
+          const event = normalizeApiEvent(entry);
+          if (event) events.push(event);
+        }
+        cursor = page.has_more && page.next_cursor ? page.next_cursor : undefined;
+        if (!cursor) return events;
+      }
+    },
+
+    /** Event detail, for the host names the list leaves out. */
+    async getEvent(eventId) {
+      return get("/v1/events/get", [["event_id", eventId]]);
+    },
+  };
+}
+
+async function loadCalendar({ lumaApi, fetchImpl, now }) {
+  if (lumaApi) return lumaApi.listPastEvents(now);
+  const [past, future] = await Promise.all([
+    fetchCalendarEvents("past", { fetchImpl }),
+    fetchCalendarEvents("future", { fetchImpl }),
+  ]);
+  return [...past, ...future];
+}
 
 /**
  * Decide what to change. Pure, so the rules are testable offline.
@@ -81,7 +209,25 @@ async function uploadCover(supabase, event, fetchImpl) {
     .publicUrl;
 }
 
-async function buildRow(supabase, event, fetchImpl, now) {
+async function buildRow(supabase, event, fetchImpl, now, lumaApi) {
+  if (lumaApi) {
+    try {
+      const detail = await lumaApi.getEvent(event.luma_event_id);
+      const hosts = formatHosts(detail?.hosts ?? detail?.event?.hosts);
+      if (hosts) event = { ...event, hosts };
+      const description = detail?.event?.description_md ?? detail?.description_md;
+      if (description && !event.description_md) {
+        event = { ...event, description_md: description };
+      }
+    } catch (error) {
+      console.warn(
+        `[sync-luma-events] no detail for ${event.luma_event_id}: ${
+          error instanceof Error ? error.message : error
+        }`,
+      );
+    }
+  }
+
   let summary = null;
   let summary_html = null;
   try {
@@ -91,7 +237,9 @@ async function buildRow(supabase, event, fetchImpl, now) {
       { fetchImpl },
     ));
   } catch (error) {
-    // A missing description should not keep the event off the site.
+    // A missing description should not keep the event off the site. Fall back
+    // to the API's Markdown, shown as plain text.
+    summary = event.description_md?.trim() || null;
     console.warn(
       `[sync-luma-events] no description for ${event.luma_event_id}: ${
         error instanceof Error ? error.message : error
@@ -131,23 +279,22 @@ async function buildRow(supabase, event, fetchImpl, now) {
  */
 export async function syncLumaEvents({
   supabase,
+  lumaApiKey = null,
   fetchImpl = fetch,
   now = new Date(),
   dryRun = false,
 }) {
-  const [past, future] = await Promise.all([
-    fetchCalendarEvents("past", { fetchImpl }),
-    fetchCalendarEvents("future", { fetchImpl }),
-  ]);
+  const lumaApi = lumaApiKey ? createLumaApi({ apiKey: lumaApiKey, fetchImpl }) : null;
+  const calendar = await loadCalendar({ lumaApi, fetchImpl, now });
 
   const { data: existing, error } = await supabase
     .from("events")
     .select("luma_event_id, starts_at, sort_order");
   if (error) throw new Error(`Could not read events: ${error.message}`);
 
-  const plan = planEventSync(existing ?? [], [...past, ...future], now);
+  const plan = planEventSync(existing ?? [], calendar, now);
   const result = {
-    calendarEvents: past.length + future.length,
+    calendarEvents: calendar.length,
     siteEvents: existing?.length ?? 0,
     added: [],
     failed: [],
@@ -168,7 +315,7 @@ export async function syncLumaEvents({
   const failedIds = new Set();
   for (const event of plan.toAdd) {
     try {
-      const row = await buildRow(supabase, event, fetchImpl, now);
+      const row = await buildRow(supabase, event, fetchImpl, now, lumaApi);
       const { error: insertError } = await supabase
         .from("events")
         .upsert(row, { onConflict: "luma_event_id" });

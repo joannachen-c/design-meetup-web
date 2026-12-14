@@ -54,6 +54,8 @@ jobs:
               **{k: d.get(k, "?") for k in ("calendarEvents", "siteEvents", "renumbered")}))
           for e in d.get("added", []):
               print("  + {title} ({date})".format(**e))
+          for e in d.get("skipped", []):
+              print("  - skipped {title} ({date}): visibility {visibility}".format(**e))
           for e in d.get("failed", []):
               print("  ! {title}: {error}".format(**e))
           PY

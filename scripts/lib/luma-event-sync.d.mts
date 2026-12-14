@@ -6,6 +6,7 @@ export type LumaEventSyncResult = {
   calendarEvents: number;
   siteEvents: number;
   added: SyncedEvent[];
+  skipped: (SyncedEvent & { visibility: string })[];
   failed: (SyncedEvent & { error: string })[];
   renumbered: number;
   dryRun: boolean;

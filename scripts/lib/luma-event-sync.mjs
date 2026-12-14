@@ -28,6 +28,23 @@ import { scrapeDescription } from "./luma-description.mjs";
 import { applyPastTenseToEvent } from "./past-tense.mjs";
 
 const COVER_BUCKET = "event-covers";
+
+/**
+ * Luma events that must never be added, even if Luma lists them as public.
+ * Add an event's id here after removing it from the site by hand, or the
+ * next sync puts it back.
+ */
+export const EXCLUDED_EVENT_IDS = new Set([
+  "evt-kdcS2vk3bFHFrxP", // Adobe x Design Meetup (Oct 12, 2026): placeholder planning notes
+]);
+
+/**
+ * Non-public Luma events that should still be on the site, such as
+ * invite-only events with a public recap.
+ */
+export const INCLUDED_PRIVATE_EVENT_IDS = new Set([
+  "evt-SLq4jfuWfOPFC79", // Design Meetup x Notion Designer Lunch & Learn (Mar 7, 2026)
+]);
 const LUMA_API_BASE = "https://public-api.luma.com";
 
 function lumaEventUrl(url) {
@@ -69,7 +86,21 @@ export function normalizeApiEvent(raw) {
     image_url: coverImageUrl(event.cover_url),
     guest_count: 0,
     description_md: event.description_md ?? null,
+    visibility: event.visibility ?? null,
   };
+}
+
+/**
+ * Only public events belong on the site. Private and members-only events
+ * (drafts, invite-only dinners, placeholders) are on the calendar for hosts
+ * but were never meant to be listed. An event whose visibility can't be
+ * confirmed is left off too; the next run tries again.
+ */
+export function isPublicEvent(event) {
+  return (
+    event?.visibility === "public" ||
+    INCLUDED_PRIVATE_EVENT_IDS.has(event?.luma_event_id)
+  );
 }
 
 export function createLumaApi({ apiKey, fetchImpl = fetch }) {
@@ -122,7 +153,11 @@ export function createLumaApi({ apiKey, fetchImpl = fetch }) {
         }
         for (const entry of page.entries ?? []) {
           const event = normalizeApiEvent(entry);
-          if (event) events.push(event);
+          // Drop known non-public events early; events whose list entry has
+          // no visibility are checked against the event detail before insert.
+          if (event && (event.visibility === null || isPublicEvent(event))) {
+            events.push(event);
+          }
         }
         cursor = page.has_more && page.next_cursor ? page.next_cursor : undefined;
         if (!cursor) return events;
@@ -156,7 +191,13 @@ export function planEventSync(existing, calendar, now = new Date()) {
   const seen = new Set();
   const toAdd = [];
   for (const event of calendar) {
-    if (known.has(event.luma_event_id) || seen.has(event.luma_event_id)) continue;
+    if (
+      known.has(event.luma_event_id) ||
+      seen.has(event.luma_event_id) ||
+      EXCLUDED_EVENT_IDS.has(event.luma_event_id)
+    ) {
+      continue;
+    }
     seen.add(event.luma_event_id);
     if (hasEnded(event, now)) toAdd.push(event);
   }
@@ -211,8 +252,22 @@ async function uploadCover(supabase, event, fetchImpl) {
 
 async function buildRow(supabase, event, fetchImpl, now, lumaApi) {
   if (lumaApi) {
+    let detail;
     try {
-      const detail = await lumaApi.getEvent(event.luma_event_id);
+      detail = await lumaApi.getEvent(event.luma_event_id);
+    } catch (error) {
+      throw new Error(
+        `Could not confirm the event is public: ${
+          error instanceof Error ? error.message : error
+        }`,
+      );
+    }
+    const visibility =
+      detail?.event?.visibility ?? detail?.visibility ?? event.visibility;
+    if (!isPublicEvent({ luma_event_id: event.luma_event_id, visibility })) {
+      return { skipped: visibility ?? "unknown" };
+    }
+    try {
       const hosts = formatHosts(detail?.hosts ?? detail?.event?.hosts);
       if (hosts) event = { ...event, hosts };
       const description = detail?.event?.description_md ?? detail?.description_md;
@@ -297,6 +352,7 @@ export async function syncLumaEvents({
     calendarEvents: calendar.length,
     siteEvents: existing?.length ?? 0,
     added: [],
+    skipped: [],
     failed: [],
     renumbered: plan.renumber.length,
     dryRun,
@@ -316,6 +372,15 @@ export async function syncLumaEvents({
   for (const event of plan.toAdd) {
     try {
       const row = await buildRow(supabase, event, fetchImpl, now, lumaApi);
+      if (row.skipped) {
+        result.skipped.push({
+          id: event.luma_event_id,
+          title: event.title,
+          date: event.date_label,
+          visibility: row.skipped,
+        });
+        continue;
+      }
       const { error: insertError } = await supabase
         .from("events")
         .upsert(row, { onConflict: "luma_event_id" });

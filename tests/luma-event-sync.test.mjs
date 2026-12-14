@@ -205,3 +205,73 @@ test("the sync route and daily workflow are wired up", async () => {
   assert.match(workflow, /schedule:/);
   assert.match(workflow, /\/api\/cron\/sync-luma-events/);
 });
+
+test("syncLumaEvents uses the official Luma API when a key is set", async () => {
+  const supabase = fakeSupabase([row("evt-old", "2026-10-01T22:00:00Z", 0)]);
+  const calls = [];
+  const fetchImpl = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push(url);
+    if (url.hostname === "public-api.luma.com") {
+      assert.equal(init.headers["x-luma-api-key"], "key");
+      if (url.pathname === "/v1/calendars/events/list") {
+        if (url.searchParams.getAll("access").includes("view")) {
+          return new Response("{}", { status: 400 });
+        }
+        return new Response(
+          JSON.stringify({
+            entries: [
+              {
+                api_id: "calev-1",
+                event: {
+                  api_id: "evt-new",
+                  name: "Holiday Party",
+                  url: "https://luma.com/holiday",
+                  cover_url: "https://images.lumacdn.com/uploads/holiday.jpg",
+                  start_at: "2026-12-05T02:00:00.000Z",
+                  end_at: "2026-12-05T05:00:00.000Z",
+                  timezone: "America/Los_Angeles",
+                  location_type: "offline",
+                  geo_address_json: { city_state: "San Francisco, CA" },
+                },
+              },
+              { event: { api_id: "evt-old", name: "Old", url: "old", start_at: "2026-10-01T22:00:00Z" } },
+            ],
+            has_more: false,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.pathname === "/v1/events/get") {
+        return new Response(
+          JSON.stringify({
+            event: { description_md: "Join us for **cocoa**." },
+            hosts: [{ name: "Ilyssa Yan" }, { name: "Joanna Chen" }],
+          }),
+          { status: 200 },
+        );
+      }
+    }
+    if (url.hostname === "api.lu.ma") throw new Error("public feed must not be used");
+    if (url.hostname === "images.lumacdn.com") {
+      return new Response(new Uint8Array([1]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      });
+    }
+    return new Response("rate limited", { status: 429 });
+  };
+
+  const result = await syncLumaEvents({ supabase, lumaApiKey: "key", fetchImpl, now });
+
+  assert.deepEqual(result.failed, []);
+  assert.equal(result.calendarEvents, 2);
+  const [inserted] = supabase.writes.upserts;
+  assert.equal(inserted.luma_url, "https://luma.com/holiday");
+  assert.equal(inserted.hosts, "Ilyssa Yan & Joanna Chen");
+  assert.equal(inserted.location, "San Francisco, CA");
+  assert.equal(inserted.summary, "Join us for **cocoa**.");
+  assert.equal(inserted.summary_html, null);
+  assert.ok(!("description_md" in inserted));
+  assert.deepEqual(supabase.writes.updates, [{ id: "evt-old", sort_order: 1 }]);
+});

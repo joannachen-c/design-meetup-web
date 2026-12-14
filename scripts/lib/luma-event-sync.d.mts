@@ -13,6 +13,7 @@ export type LumaEventSyncResult = {
 
 export function syncLumaEvents(options: {
   supabase: SupabaseClient;
+  lumaApiKey?: string | null;
   fetchImpl?: typeof fetch;
   now?: Date;
   dryRun?: boolean;

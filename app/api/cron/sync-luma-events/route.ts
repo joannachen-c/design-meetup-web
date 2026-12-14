@@ -8,6 +8,7 @@ import {
   supabaseAuthConfigured,
   supabaseUrl,
 } from "@/lib/auth-session";
+import { lumaApiKey } from "@/lib/luma-member-approvals";
 import {
   bearerTokenFromHeader,
   isAuthorizedImportCaller,
@@ -36,7 +37,11 @@ async function handle(request: Request) {
     const supabase = createClient(supabaseUrl(), serviceRoleKey(), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const result = await syncLumaEvents({ supabase, dryRun });
+    const result = await syncLumaEvents({
+      supabase,
+      lumaApiKey: lumaApiKey() || null,
+      dryRun,
+    });
     if (!dryRun && (result.added.length > 0 || result.renumbered > 0)) {
       revalidatePath("/");
     }

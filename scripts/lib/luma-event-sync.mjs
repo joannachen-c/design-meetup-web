@@ -36,7 +36,14 @@ const COVER_BUCKET = "event-covers";
  */
 export const EXCLUDED_EVENT_IDS = new Set([
   "evt-kdcS2vk3bFHFrxP", // Adobe x Design Meetup (Oct 12, 2026): placeholder planning notes
-  "evt-SLq4jfuWfOPFC79", // Design Meetup x Notion Designer Lunch & Learn (Mar 7, 2026): invite-only
+]);
+
+/**
+ * Non-public Luma events that should still be on the site, such as
+ * invite-only events with a public recap.
+ */
+export const INCLUDED_PRIVATE_EVENT_IDS = new Set([
+  "evt-SLq4jfuWfOPFC79", // Design Meetup x Notion Designer Lunch & Learn (Mar 7, 2026)
 ]);
 const LUMA_API_BASE = "https://public-api.luma.com";
 
@@ -90,7 +97,10 @@ export function normalizeApiEvent(raw) {
  * confirmed is left off too; the next run tries again.
  */
 export function isPublicEvent(event) {
-  return event?.visibility === "public";
+  return (
+    event?.visibility === "public" ||
+    INCLUDED_PRIVATE_EVENT_IDS.has(event?.luma_event_id)
+  );
 }
 
 export function createLumaApi({ apiKey, fetchImpl = fetch }) {
@@ -254,7 +264,7 @@ async function buildRow(supabase, event, fetchImpl, now, lumaApi) {
     }
     const visibility =
       detail?.event?.visibility ?? detail?.visibility ?? event.visibility;
-    if (!isPublicEvent({ visibility })) {
+    if (!isPublicEvent({ luma_event_id: event.luma_event_id, visibility })) {
       return { skipped: visibility ?? "unknown" };
     }
     try {

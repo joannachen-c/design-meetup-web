@@ -312,6 +312,7 @@ test("syncLumaEvents skips private and members-only Luma events", async () => {
             listed("evt-private", "private"),
             listed("evt-members", "members-only"),
             listed("evt-unlisted-in-list"),
+            listed("evt-SLq4jfuWfOPFC79", "private"),
           ],
         }),
         { status: 200 },
@@ -335,14 +336,17 @@ test("syncLumaEvents skips private and members-only Luma events", async () => {
 
   const result = await syncLumaEvents({ supabase, lumaApiKey: "key", fetchImpl, now });
 
-  assert.equal(result.calendarEvents, 2);
-  assert.deepEqual(result.added.map((e) => e.id), ["evt-public"]);
+  assert.equal(result.calendarEvents, 3);
+  assert.deepEqual(result.added.map((e) => e.id).sort(), [
+    "evt-SLq4jfuWfOPFC79",
+    "evt-public",
+  ]);
   assert.deepEqual(
     result.skipped.map((e) => [e.id, e.visibility]),
     [["evt-unlisted-in-list", "private"]],
   );
   assert.deepEqual(
-    supabase.writes.upserts.map((row) => row.luma_event_id),
-    ["evt-public"],
+    supabase.writes.upserts.map((row) => row.luma_event_id).sort(),
+    ["evt-SLq4jfuWfOPFC79", "evt-public"],
   );
 });

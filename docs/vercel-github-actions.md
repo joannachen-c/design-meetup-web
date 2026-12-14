@@ -24,6 +24,7 @@ Only someone on the Vercel project needs to create/rotate `VERCEL_TOKEN`. Collab
 | `Vercel Preview` | Non-draft PRs from this repo | Preview deploy + PR comment with URL |
 | `Vercel Production` | Push to `main` | Production deploy, then import Gmail partner inquiries |
 | `Import partner inquiries` | Manual dispatch, or daily at 06:00 UTC | POSTs `/api/contact/import` on production. Gmail secrets stay on Vercel (Sensitive env cannot be pulled into Actions). |
+| `Sync Luma events` | Daily at 14:00 UTC, after each production deploy, or manual dispatch (with an optional dry run) | POSTs `/api/cron/sync-luma-events` on production, which adds events that have ended on the Luma calendar to the past-events shelf in Supabase. Existing rows are never rewritten. |
 
 Fork PRs skip the preview deploy (secrets are unavailable). Same-repo collaborator branches work normally.
 

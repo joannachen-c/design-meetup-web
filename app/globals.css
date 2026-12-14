@@ -93,7 +93,9 @@ main {
   width: 100%;
   min-height: 100dvh;
   margin: 0;
-  overflow: hidden;
+  /* Clip rather than hidden: hidden makes main a scroll container, which
+     would trap position: sticky (the grid view's detail column) inside it. */
+  overflow: clip;
 }
 
 html.is-loading,
@@ -800,6 +802,11 @@ h1 span {
   grid-row: 2;
   min-width: 0;
   min-height: 0;
+  /* Holds the selected event in view while the pack scrolls past. HomePage
+     sets the offset negative when the column is taller than the window, so
+     its bottom pins instead of its top and nothing gets cut off. */
+  position: sticky;
+  top: var(--detail-sticky-top, 0px);
 }
 
 .events-layout[data-view="grid"] .detail-grid {

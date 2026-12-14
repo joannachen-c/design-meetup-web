@@ -148,11 +148,30 @@ export const VISIBLE_COVER_RADIUS = 4;
 // different set than the one that deals in after the loader.
 export const DEFAULT_FOCUS_SLOT = 5;
 
-// The rail always opens on the sixth event, newest first, even when that
-// event has no recap photos yet, so the opening view is predictable as new
-// events are added. Shorter archives open on the first event.
-export function initialFocusIndex(events: unknown[]) {
-  return events.length > DEFAULT_FOCUS_SLOT ? DEFAULT_FOCUS_SLOT : 0;
+type FocusCandidate = { gallery_images?: Array<{ image_url: string }> | null };
+
+// Shared seed placeholders live under /placeholders/ in storage, so they don't
+// count as an event's own photos.
+function hasOwnPhotos(event: FocusCandidate) {
+  return (event.gallery_images ?? []).some(
+    (image) => !image.image_url.includes("/placeholders/"),
+  );
+}
+
+// The rail opens on the sixth event, newest first, but never on one with an
+// empty photo gallery: from there it steps back one event at a time (toward
+// the newest) until it reaches one with photos. If nothing before it has
+// photos, it tries the events after it, and only lands on an empty gallery
+// when no event has photos at all. Shorter archives start from the first event.
+export function initialFocusIndex(events: FocusCandidate[]) {
+  const slot = events.length > DEFAULT_FOCUS_SLOT ? DEFAULT_FOCUS_SLOT : 0;
+  for (let index = slot; index >= 0; index -= 1) {
+    if (hasOwnPhotos(events[index])) return index;
+  }
+  for (let index = slot + 1; index < events.length; index += 1) {
+    if (hasOwnPhotos(events[index])) return index;
+  }
+  return slot;
 }
 
 export function eventCoverImage(url: string | null | undefined): SizedImage {

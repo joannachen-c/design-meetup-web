@@ -110,12 +110,31 @@ test("a short archive still preloads every cover around the opening slot", () =>
   assert.equal(firstPaintCoverImages(events, 0).length, 2);
 });
 
-test("the opening slot is always the sixth event, photos or not", () => {
+test("the opening slot is the sixth event, stepping back past empty galleries", () => {
   const photos = [{ image_url: "https://cdn.example.com/recap.jpg" }];
+  const placeholders = [{ image_url: "https://cdn.example.com/placeholders/1.jpg" }];
   const events = Array.from({ length: 10 }, () => ({ gallery_images: [] }));
-  events[DEFAULT_FOCUS_SLOT + 2] = { gallery_images: photos };
   assert.equal(DEFAULT_FOCUS_SLOT, 5);
-  assert.equal(initialFocusIndex(events), DEFAULT_FOCUS_SLOT);
-  assert.equal(initialFocusIndex(events.slice(0, 6)), 5);
+
+  events[DEFAULT_FOCUS_SLOT] = { gallery_images: photos };
+  assert.equal(initialFocusIndex(events), 5);
+
+  // Sixth is empty (or only placeholders): step back to the nearest earlier one.
+  events[DEFAULT_FOCUS_SLOT] = { gallery_images: placeholders };
+  events[DEFAULT_FOCUS_SLOT + 1] = { gallery_images: photos };
+  events[2] = { gallery_images: photos };
+  events[3] = { gallery_images: photos };
+  assert.equal(initialFocusIndex(events), 3);
+
+  // Nothing earlier has photos: take the nearest later one.
+  events[2] = { gallery_images: [] };
+  events[3] = { gallery_images: [] };
+  assert.equal(initialFocusIndex(events), 6);
+
+  // No photos anywhere: stay on the sixth.
+  events[DEFAULT_FOCUS_SLOT + 1] = { gallery_images: [] };
+  assert.equal(initialFocusIndex(events), 5);
+
+  // Short archives start from the first event.
   assert.equal(initialFocusIndex(events.slice(0, 5)), 0);
 });

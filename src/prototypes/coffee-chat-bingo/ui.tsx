@@ -1,0 +1,252 @@
+"use client";
+
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { initials, type Member } from "./data";
+
+export function Avatar({
+  member,
+  size = 32,
+  className = "",
+}: {
+  member: Member;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center rounded-full font-bold text-ink ${className}`}
+      style={{
+        width: size,
+        height: size,
+        background: member.tint,
+        fontSize: Math.max(10, Math.round(size * 0.36)),
+        letterSpacing: "-0.02em",
+      }}
+    >
+      {initials(member)}
+    </span>
+  );
+}
+
+/** Stand-in for a coffee chat photo (selfie or call screenshot). */
+export function ProofPhoto({ a, b, className = "" }: { a: Member; b: Member; className?: string }) {
+  return (
+    <div
+      className={`relative grid place-items-center overflow-hidden rounded-[14px] bg-gray-100 ${className}`}
+      role="img"
+      aria-label={`Photo of ${a.name} and ${b.name}`}
+    >
+      <div className="flex items-center">
+        <Avatar member={a} size={64} className="ring-4 ring-gray-100" />
+        <Avatar member={b} size={64} className="-ml-3 ring-4 ring-gray-100" />
+      </div>
+      <span className="absolute right-3 bottom-3 rounded-full bg-white/80 px-2 py-1 text-xs text-muted">
+        photo
+      </span>
+    </div>
+  );
+}
+
+/** Centered modal on desktop, bottom sheet on phones. */
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  wide = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  const reduce = useReducedMotion();
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    panelRef.current?.focus();
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  return (
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          key="sheet"
+          className="fixed inset-0 z-40 grid items-end justify-items-center bg-ink/30 sm:items-center sm:p-6"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduce ? 0 : 0.18 }}
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            tabIndex={-1}
+            className={`relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] bg-white p-6 shadow-[0_12px_32px_rgb(18_24_38/0.14)] outline-none sm:rounded-[20px] sm:p-8 ${wide ? "sm:max-w-[640px]" : "sm:max-w-[480px]"}`}
+            initial={reduce ? false : { y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={reduce ? { opacity: 0 } : { y: 16, opacity: 0 }}
+            transition={{ duration: reduce ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <h2 id={titleId} className="m-0 text-2xl font-bold leading-tight tracking-[-0.04em]">
+                {title}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={onClose}
+                className="-mt-1 -mr-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-muted transition-colors hover:bg-surface-muted hover:text-ink"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            {children}
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+export function SquareTag({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-accent-primary px-2.5 py-1 text-sm leading-none text-ink">
+      {children}
+    </span>
+  );
+}
+
+const icon = {
+  width: 16,
+  height: 16,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+};
+
+export const BellIcon = ({ size = 20 }: { size?: number }) => (
+  <svg {...icon} width={size} height={size}>
+    <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
+    <path d="M10.3 20a1.94 1.94 0 0 0 3.4 0" />
+  </svg>
+);
+export const CheckIcon = ({ size = 16 }: { size?: number }) => (
+  <svg {...icon} width={size} height={size} strokeWidth={2.5}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+);
+export const ClockIcon = () => (
+  <svg {...icon} width={14} height={14}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+export const PlusIcon = () => (
+  <svg {...icon}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+export const CameraIcon = () => (
+  <svg {...icon} width={20} height={20}>
+    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </svg>
+);
+export const CloseIcon = () => (
+  <svg {...icon} width={18} height={18}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </svg>
+);
+export const SearchIcon = ({ size = 16 }: { size?: number }) => (
+  <svg {...icon} width={size} height={size}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </svg>
+);
+export const CupIcon = ({ size = 16 }: { size?: number }) => (
+  <svg {...icon} width={size} height={size}>
+    <path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z" />
+    <path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3" />
+  </svg>
+);
+export const QuestionIcon = () => (
+  <svg {...icon} width={18} height={18}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.3" />
+    <path d="M12 17h.01" strokeWidth={2.5} />
+  </svg>
+);
+export const InfoIcon = ({ size = 16 }: { size?: number }) => (
+  <svg {...icon} width={size} height={size}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M12 11v5.5" />
+    <path d="M12 7.75h.01" strokeWidth={2.75} />
+  </svg>
+);
+export const GiftIcon = () => (
+  <svg {...icon} width={18} height={18}>
+    <path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13" />
+    <path d="M12 7c-1.5-3-5-3.5-5-1.5S10 7 12 7Zm0 0c1.5-3 5-3.5 5-1.5S14 7 12 7Z" />
+  </svg>
+);
+/** Round checkbox: softer than the browser default. */
+export function RoundCheck({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 bg-surface-muted p-4 text-left"
+    >
+      <span
+        aria-hidden
+        className={[
+          "grid size-6 shrink-0 place-items-center rounded-full transition-colors duration-150",
+          checked ? "bg-ink text-accent-primary" : "bg-white ring-2 ring-gray-300 ring-inset",
+        ].join(" ")}
+      >
+        {checked ? <CheckIcon size={14} /> : null}
+      </span>
+      <span className="grid gap-0.5">
+        <span className="text-base font-bold text-ink">{label}</span>
+        {hint ? <span className="text-sm text-muted">{hint}</span> : null}
+      </span>
+    </button>
+  );
+}
+export const SlackHashIcon = () => (
+  <svg {...icon}>
+    <path d="M9 3 7 21M17 3l-2 18M4 9h17M3 15h17" />
+  </svg>
+);

@@ -1184,6 +1184,32 @@ export default function HomePage({
     return () => window.clearTimeout(timer);
   }, [isDealing, reduceMotion]);
 
+  // Grid view pins the selected event beside the pack while the covers
+  // scroll. A detail taller than the window would hide its photos under a
+  // plain top: 0, so the offset goes negative by the overflow: the column
+  // scrolls with the page until its bottom reaches the window's, then holds.
+  const eventDetailRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const detail = eventDetailRef.current;
+    if (view !== "grid" || !detail) return;
+    const syncStickyTop = () => {
+      const overflow = detail.offsetHeight - window.innerHeight;
+      detail.style.setProperty(
+        "--detail-sticky-top",
+        `${Math.min(0, -overflow)}px`,
+      );
+    };
+    syncStickyTop();
+    const observer = new ResizeObserver(syncStickyTop);
+    observer.observe(detail);
+    window.addEventListener("resize", syncStickyTop);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", syncStickyTop);
+      detail.style.removeProperty("--detail-sticky-top");
+    };
+  }, [view]);
+
   // The toggle is hidden below 820px, so a grid selection from a wider window
   // has to snap back to the carousel once the viewport goes mobile.
   useEffect(() => {
@@ -1544,7 +1570,7 @@ export default function HomePage({
   }, [events.length, lightboxIndex]);
 
   return (
-    <main className="min-h-dvh w-full overflow-hidden rounded-none border-0 bg-surface font-['Alte_Haas_Grotesk',sans-serif] text-ink shadow-none antialiased [font-synthesis:none] [text-rendering:optimizeLegibility]">
+    <main className="min-h-dvh w-full overflow-clip rounded-none border-0 bg-surface font-['Alte_Haas_Grotesk',sans-serif] text-ink shadow-none antialiased [font-synthesis:none] [text-rendering:optimizeLegibility]">
       <PageLoader onDone={revealGallery} waitForImages={firstPaintCovers} />
 
       <SiteHeader reveal />
@@ -1917,6 +1943,7 @@ export default function HomePage({
       </section>
 
       <section
+        ref={eventDetailRef}
         className="event-detail px-[clamp(20px,6vw,96px)] pt-[clamp(32px,4vw,64px)] pb-[clamp(56px,9vw,128px)]"
         aria-live="polite"
         aria-labelledby={selectedEvent ? SELECTED_TITLE_ID : undefined}

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Primary } from "@/components/Primary";
 import { Select } from "@/components/Select";
 import { BINGO_CHANNEL, DECLINE_REASONS, shortDate, squareById, type BingoNotification } from "@/lib/bingo";
+import { Cheers } from "./moments";
 import { BellIcon, ChatDoneSheet, CheckRow, PersonAvatar, Sheet } from "./ui";
 
 function timeAgo(iso: string, now = Date.now()) {
@@ -239,11 +240,9 @@ function ApproveSheet({
     return (
       <ChatDoneSheet
         onClose={onClose}
-        title="Approved!"
-        line={done.addedBack ? "You both filled in a square." : `${requesterFirst} just filled in a square.`}
-        photoUrl={log.photoUrl}
-        person={n.actor}
-        status="approved"
+        title="Cheers!"
+        line={done.addedBack ? `Approved. You and ${requesterFirst} both filled in a square.` : `Approved. ${requesterFirst} just filled in a square.`}
+        hero={<Cheers />}
       >
         {done.addedBack && pathname !== "/portal/bingo" ? (
           <Primary fullWidth variant="ghost" className="justify-center!" href="/portal/bingo">

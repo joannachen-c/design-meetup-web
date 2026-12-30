@@ -8,6 +8,8 @@ import {
   BINGO_SQUARES,
   bingoAnnouncement,
   bingoLines,
+  linesByDate,
+  oneAway,
   chatAnnouncement,
   completedLines,
   isFullCard,
@@ -288,4 +290,17 @@ test("without files:write the words still post, and Slack being down never throw
   assert.deepEqual(noScope.calls.map((call) => call.method), ["files.getUploadURLExternal", "chat.postMessage"]);
   const down = await withSlack(() => { throw new Error("offline"); }, () => postSlackMessage(BINGO_CHANNEL.id, "hi", photo));
   assert.equal(down.result, false);
+});
+
+test("one square away points at the empty square, and stops after a bingo", () => {
+  const top = BINGO_SQUARES.slice(0, 4).map((square) => square.id);
+  assert.equal(oneAway(top.slice(1)), 0);
+  assert.equal(oneAway(top.slice(2)), null);
+  assert.equal(oneAway([...top, ...BINGO_SQUARES.slice(5, 8).map((square) => square.id)]), null);
+});
+
+test("the marker follows the line that was finished first", () => {
+  const on = (index, chattedOn) => ({ squareId: BINGO_SQUARES[index].id, chattedOn });
+  const card = [on(0, "2027-01-05"), on(4, "2027-01-06"), on(8, "2027-01-07"), on(12, "2027-01-08"), on(1, "2027-01-09"), on(2, "2027-01-10"), on(3, "2027-01-11")];
+  assert.deepEqual(linesByDate(card), [[0, 4, 8, 12], [0, 1, 2, 3]]);
 });

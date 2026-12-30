@@ -5,10 +5,12 @@ import { Primary } from "@/components/Primary";
 import {
   BINGO_CHANNEL,
   BINGO_SEASON,
+  shortDate,
   squareById,
   type BingoCardEntry,
   type BingoPerson,
 } from "@/lib/bingo";
+import { InstantPhoto } from "./moments";
 import { CameraIcon, ChatDoneSheet, PersonAvatar, SearchIcon, Sheet, SlackHashIcon } from "./ui";
 
 export const BINGO_CHANNEL_URL = `https://design-meetup.slack.com/archives/${BINGO_CHANNEL.id}`;
@@ -27,6 +29,7 @@ const PHOTO_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 export function LogChatSheet({
   squareId,
   viewerId,
+  viewerFirst,
   members,
   entries,
   today,
@@ -35,6 +38,7 @@ export function LogChatSheet({
 }: {
   squareId: string;
   viewerId: string;
+  viewerFirst: string | null;
   members: BingoPerson[];
   entries: BingoCardEntry[];
   today: string;
@@ -84,10 +88,16 @@ export function LogChatSheet({
       <ChatDoneSheet
         onClose={onClose}
         title={`Sent to ${picked.firstName}!`}
-        line="Your square fills in once they approve."
-        photoUrl={preview}
-        person={picked}
-        status="pending"
+        line={`Remind ${picked.firstName} to check their online portal to approve it.`}
+        hero={
+          <InstantPhoto
+            photoUrl={preview}
+            person={picked}
+            names={viewerFirst ? `${viewerFirst} + ${picked.firstName}` : picked.name}
+            date={shortDate(date)}
+            prompt={square.shortLabel ?? square.label}
+          />
+        }
       />
     );
   }

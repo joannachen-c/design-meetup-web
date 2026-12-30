@@ -440,6 +440,22 @@ export async function pendingCelebration(userId: string): Promise<BingoCelebrati
   return { kind, partners: approved.filter((entry) => lineSquares.has(entry.squareId)).map((entry) => entry.partner) };
 }
 
+/** Approvals of your chats that you haven't seen in the bell yet. The card stamps these. */
+export async function freshApprovals(userId: string): Promise<string[]> {
+  const { data } = await bingoDb()
+    .from("portal_notifications")
+    .select("log_id")
+    .eq("user_id", userId)
+    .eq("kind", "bingo_approved")
+    .is("read_at", null);
+  return (data ?? []).flatMap((row) => (row.log_id ? [row.log_id as string] : []));
+}
+
+/** The viewer's own first name, for the "Emily + Aisha" photo caption. */
+export async function viewerFirstName(userId: string) {
+  return (await peopleByIds([userId])).get(userId)?.firstName ?? null;
+}
+
 export async function markCelebrated(userId: string) {
   await bingoDb()
     .from("coffee_chat_bingo_wins")

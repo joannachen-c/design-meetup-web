@@ -1,33 +1,6 @@
 import Link from "next/link";
 import { BINGO_SEASON, BINGO_SQUARES, CORE_TEAM, type BingoCardEntry } from "@/lib/bingo";
-
-const CUP = "M10 22h30v14a11 11 0 0 1-11 11h-8a11 11 0 0 1-11-11z";
-
-/** A coffee cup that fills up as squares do: empty at 0, to the brim at a full card. */
-function CoffeeCup({ filled }: { filled: number }) {
-  // Starts a little above the rounded bottom, so even the first chat shows.
-  const top = 44 - (filled / BINGO_SQUARES.length) * 18;
-  return (
-    <svg viewBox="7 6 44 44" fill="none" className="size-12 shrink-0 text-ink" aria-hidden>
-      <clipPath id="bingo-cup">
-        <path d={CUP} />
-      </clipPath>
-      <path d={CUP} className="fill-white" />
-      {filled > 0 ? (
-        <path
-          clipPath="url(#bingo-cup)"
-          d={`M8 ${top}q4.25-3 8.5 0t8.5 0 8.5 0 8.5 0V50H8z`}
-          className="fill-accent-primary"
-        />
-      ) : null}
-      <g stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-        <path d={CUP} />
-        <path d="M40 26h3a5.5 5.5 0 0 1 0 11h-3" />
-        <path d="M17 15q-3-3 0-6M25 15q-3-3 0-6M33 15q-3-3 0-6" />
-      </g>
-    </svg>
-  );
-}
+import { CoffeeCup } from "./CoffeeCup";
 
 /** Portal Home card that opens the Bingo tab. Sits under the Slack card, so it stays the quieter of the two. */
 export function BingoPreview({ entries }: { entries: BingoCardEntry[] }) {
@@ -39,7 +12,8 @@ export function BingoPreview({ entries }: { entries: BingoCardEntry[] }) {
       className="group flex w-full flex-col items-start gap-6 rounded-[20px] bg-gray-100 p-6 text-left text-ink no-underline sm:flex-row sm:items-center sm:justify-between"
     >
       <span className="flex min-w-0 items-center gap-4">
-        <CoffeeCup filled={filled} />
+        {/* Fills up as squares do. */}
+        <CoffeeCup level={filled / BINGO_SQUARES.length} steam className="size-12" />
         <span className="min-w-0">
           <span id="bingo-preview-title" className="block text-base font-bold">
             Coffee Chat Bingo

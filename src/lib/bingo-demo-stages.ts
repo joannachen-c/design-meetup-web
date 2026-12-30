@@ -77,10 +77,11 @@ export const DEMO_STAGES: DemoStage[] = [
   { id: "log-search", group: "Logging a chat", title: "Search finds nobody", note: "The name isn’t a member, or is spelled another way.", card: SOME, steps: ["Same birthday month", { search: "Zzz" }] },
   { id: "log-ready", group: "Logging a chat", title: "Form filled in", note: "Person, date and photo added. The button now names the person.", card: SOME, steps: FILL_FORM },
   { id: "log-failed", group: "Logging a chat", title: "Photo won’t upload", note: "Nothing is lost, so they can try again.", card: SOME, trouble: "upload", steps: [...FILL_FORM, "Send to Aisha"] },
-  { id: "log-sent", group: "Logging a chat", title: "Sent", note: "Close it to see the square turn amber.", card: SOME, steps: [...FILL_FORM, "Send to Aisha"] },
+  { id: "log-sent", group: "Logging a chat", title: "Sent", note: "The photo develops. Close it to see the square turn amber.", card: SOME, steps: [...FILL_FORM, "Send to Aisha"] },
 
   // Waiting for their answer
-  { id: "waiting", group: "Waiting for their answer", title: "Pending square", note: "What you see if you tap a square they haven’t approved.", card: [...SOME, ["hobby", "ethan", "2027-02-06", "pending"]], steps: ["Same hobby"] },
+  { id: "waiting", group: "Waiting for their answer", title: "Pending square", note: "Tap the sleepy cup. It talks back, and never pings the other person.", card: [...SOME, ["hobby", "ethan", "2027-02-06", "pending"]], steps: ["Same hobby"] },
+  { id: "stamp", group: "Waiting for their answer", title: "Stamp lands", note: "The first time you open your card after an approval. It plays once.", card: SOME, answered: [{ square: "intro" }] },
   { id: "approved", group: "Waiting for their answer", title: "They approved", note: "A new notification, and the square is filled.", card: SOME, answered: [{ square: "intro" }], steps: [BELL] },
   { id: "approved-square", group: "Waiting for their answer", title: "Approved square", note: "What you see if you tap a filled square.", card: SOME, steps: ["#intro-pairings match"] },
   { id: "declined", group: "Waiting for their answer", title: "They declined", note: "You see why, and the square is open again.", card: [...SOME, ["hobby", "ethan", "2027-02-06", "declined"]], answered: [{ square: "hobby", reason: "Wrong person" }], steps: [BELL] },
@@ -93,18 +94,19 @@ export const DEMO_STAGES: DemoStage[] = [
   { id: "review-no-photo", group: "Someone logged you", title: "Photo won’t show", note: "Some phone photos (HEIC) don’t open in every browser.", card: SOME, requests: FROM_MAYA, trouble: "photo", steps: [BELL, REVIEW] },
   { id: "review-decline", group: "Someone logged you", title: "Decline", note: "You have to pick a reason first.", card: SOME, requests: FROM_MAYA, steps: [BELL, REVIEW, "Decline"] },
   { id: "review-answered", group: "Someone logged you", title: "Already answered", note: "You answered on your phone, then again on your laptop.", card: SOME, requests: FROM_MAYA, trouble: "answered", steps: [BELL, REVIEW, "Approve"] },
-  { id: "review-done", group: "Someone logged you", title: "You approved", note: "Both cards are filled in.", card: SOME, requests: FROM_MAYA, steps: [BELL, REVIEW, "Approve"] },
+  { id: "review-done", group: "Someone logged you", title: "You approved", note: "Two cups clink. Close it to see the stamp land on your card.", card: SOME, requests: FROM_MAYA, steps: [BELL, REVIEW, "Approve"] },
   { id: "requests", group: "Someone logged you", title: "Lots at once", note: "Several requests, one with a very long name and square.", card: SOME, requests: [["collab", "alexandrina", "2027-02-08"], ["path", "maya", "2027-02-09"], ["birthday", "noah", "2027-02-09"], ["irl", "rachel", "2027-02-10"]], answered: [{ square: "intro", read: true }], steps: [BELL] },
 
   // Winning
-  { id: DEMO_START, group: "Winning", title: "One square away", note: "Log “Same hometown”, then press Approve below.", card: [...SOME, ["hobby", "ethan", "2027-02-06", "pending"]], requests: FROM_MAYA, answered: [{ square: "intro", read: true }] },
-  { id: "bingo", group: "Winning", title: "Bingo!", note: "Hannah approves the fourth square.", card: [["hometown", "hannah", "2027-02-10", "pending"], ...SOME], thenAnswer: "approve" },
-  { id: "bingo-after", group: "Winning", title: "Card after a bingo", note: "The winning row is bright, the rest stay soft.", card: TOP_ROW, celebrated: ["bingo"] },
+  { id: DEMO_START, group: "Winning", title: "One square away", note: "The last square says “One to go!”. Log “Same hometown”, then press Approve below.", card: [...SOME, ["hobby", "ethan", "2027-02-06", "pending"]], requests: FROM_MAYA, answered: [{ square: "intro", read: true }] },
+  { id: "bingo", group: "Winning", title: "Bingo!", note: "One move: the stamp lands, the line shoots out, and the stamp becomes the badge.", card: [["hometown", "hannah", "2027-02-10", "pending"], ...SOME], thenAnswer: "approve" },
+  { id: "bingo-after", group: "Winning", title: "Card after a bingo", note: "The winning row is bright, with the line through it.", card: TOP_ROW, celebrated: ["bingo"] },
   { id: "two-lines", group: "Winning", title: "Two lines", note: "A row and a column. Only the first bingo gets the party.", card: [...TOP_ROW, ["designeng", "grace", "2027-01-29", "approved"], ["xwarrior", "noah", "2027-02-06", "approved"]], celebrated: ["bingo"] },
   { id: "full", group: "Winning", title: "Full card!", note: "The last of 16 squares is approved.", card: [...ALL_BUT_LAST, ["metevent", "maya", "2027-02-10", "pending"]], celebrated: ["bingo"], thenAnswer: "approve" },
   { id: "home", group: "Winning", title: "Home with a bingo", note: "The stamp is on the member card, and the mini card is up to date.", path: "/portal", card: TOP_ROW, celebrated: ["bingo"] },
 
   // After the season
   { id: "ended", group: "After the season", title: "Season over", note: "The card stays up, but open squares can’t be logged.", today: "2027-04-02", card: TOP_ROW, celebrated: ["bingo"] },
+  { id: "receipt", group: "After the season", title: "Season receipt", note: "Every chat from the season, printed out.", today: "2027-04-02", card: TOP_ROW, celebrated: ["bingo"], steps: ["Print my receipt"] },
   { id: "ended-request", group: "After the season", title: "Late approval", note: "Chats logged in time can still be approved after the season.", today: "2027-04-02", card: SOME, requests: [["path", "maya", "2027-03-30"]], steps: [BELL, REVIEW] },
 ];

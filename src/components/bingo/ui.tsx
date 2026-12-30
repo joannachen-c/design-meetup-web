@@ -49,7 +49,7 @@ export function PersonAvatar({
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full font-bold text-ink ${className}`}
+      className={`grid shrink-0 place-items-center rounded-full font-bold text-ink [text-shadow:none] ${className}`}
       style={{
         width: size,
         height: size,
@@ -146,54 +146,20 @@ export function Sheet({
   );
 }
 
-/** After sending or approving: the chat's photo, who it was with, and one short line. */
+/** After sending or approving: a picture, a short title and one line. */
 export function ChatDoneSheet({
   onClose,
   title,
   line,
-  photoUrl,
-  person,
-  status,
+  hero,
   children,
 }: {
   onClose: () => void;
   title: string;
   line: string;
-  photoUrl: string | null;
-  person: PersonLike | null;
-  status: "pending" | "approved";
+  hero: ReactNode;
   children?: ReactNode;
 }) {
-  const reduce = useReducedMotion();
-  const [photoFailed, setPhotoFailed] = useState(false);
-  const pop = (delay: number) => ({
-    initial: reduce ? false : { scale: 0.8, opacity: 0 },
-    animate: { scale: 1, opacity: 1 },
-    transition: { type: "spring" as const, stiffness: 320, damping: 20, delay: reduce ? 0 : delay },
-  });
-  const hero = (
-    <div className="relative mx-auto mt-2 w-fit">
-      <motion.div {...pop(0.08)}>
-        {photoUrl && !photoFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element -- object URL or private photo
-          <img
-            src={photoUrl}
-            alt=""
-            onError={() => setPhotoFailed(true)}
-            className="block h-36 w-48 -rotate-3 rounded-[16px] bg-surface-muted object-cover shadow-[0_8px_24px_rgb(18_24_38/0.16)] ring-4 ring-white"
-          />
-        ) : person ? (
-          <PersonAvatar person={person} size={104} />
-        ) : null}
-      </motion.div>
-      <motion.span
-        {...pop(0.22)}
-        className={`absolute -right-3 -bottom-3 grid size-12 place-items-center rounded-full text-ink ring-4 ring-white ${status === "approved" ? "bg-accent-primary" : "bg-[#ffd66b]"}`}
-      >
-        {status === "approved" ? <CheckIcon size={24} /> : <ClockIcon size={24} />}
-      </motion.span>
-    </div>
-  );
   return (
     <Sheet open onClose={onClose} title={title} hero={hero}>
       <p className="m-0 mt-2 text-center text-base text-muted">{line}</p>

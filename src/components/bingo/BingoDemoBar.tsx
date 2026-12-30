@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { DEMO_PHOTO } from "@/lib/bingo-demo-photo";
 import { DEMO_STAGES, type DemoStage, type DemoStep } from "@/lib/bingo-demo-stages";
 
 const STEPS_KEY = "bingo-demo-steps";
@@ -28,21 +29,13 @@ function findButton(name: string) {
 }
 
 async function samplePhoto() {
+  const image = new Image();
+  image.src = `data:image/svg+xml,${encodeURIComponent(DEMO_PHOTO)}`;
+  await image.decode();
   const canvas = document.createElement("canvas");
   canvas.width = 960;
   canvas.height = 540;
-  const draw = canvas.getContext("2d")!;
-  draw.fillStyle = "#d5dae2";
-  draw.fillRect(0, 0, 960, 540);
-  for (const [x, color] of [[350, "#9aa4b2"], [610, "#7b8696"]] as const) {
-    draw.fillStyle = color;
-    draw.beginPath();
-    draw.arc(x, 210, 72, 0, Math.PI * 2);
-    draw.fill();
-    draw.beginPath();
-    draw.ellipse(x, 460, 130, 150, 0, Math.PI, 0);
-    draw.fill();
-  }
+  canvas.getContext("2d")!.drawImage(image, 0, 0, 960, 540);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   return new File([blob!], "sample.png", { type: "image/png" });
 }

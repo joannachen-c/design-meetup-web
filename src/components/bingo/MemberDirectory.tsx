@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import styles from "@/components/portal/MemberIdCard.module.css";
 import { graduationYearLabel } from "@/lib/graduation";
 import type { DirectoryMember } from "@/lib/member-directory";
-import { BingoStamp } from "./BingoTab";
+import { BingoStamp } from "./BingoWin";
 import { CheckIcon, PersonAvatar, SearchIcon } from "./ui";
 
 /** Community → Member directory: read-only member cards, searchable. */

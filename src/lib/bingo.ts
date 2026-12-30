@@ -114,6 +114,28 @@ export function completedLines(approvedSquareIds: Iterable<string>) {
   return bingoLines().filter((line) => line.every((index) => done.has(BINGO_SQUARES[index].id)));
 }
 
+/**
+ * Completed lines, the first one finished first. Judged by each line's last
+ * chat date, since that's the day it was completed.
+ */
+export function linesByDate(approved: Array<{ squareId: string; chattedOn: string }>) {
+  const dates = new Map(approved.map((entry) => [entry.squareId, entry.chattedOn]));
+  const finished = (line: number[]) =>
+    line.map((index) => dates.get(BINGO_SQUARES[index].id) ?? "").sort().at(-1)!;
+  return completedLines(dates.keys()).sort((a, b) => finished(a).localeCompare(finished(b)));
+}
+
+/** Before a first bingo: the index of the one square that would finish a line, if any. */
+export function oneAway(approvedSquareIds: Iterable<string>) {
+  const done = new Set(approvedSquareIds);
+  if (completedLines(done).length) return null;
+  for (const line of bingoLines()) {
+    const missing = line.filter((index) => !done.has(BINGO_SQUARES[index].id));
+    if (missing.length === 1) return missing[0];
+  }
+  return null;
+}
+
 export const isFullCard = (approvedSquareIds: Iterable<string>) => {
   const done = new Set(approvedSquareIds);
   return BINGO_SQUARES.every((square) => done.has(square.id));

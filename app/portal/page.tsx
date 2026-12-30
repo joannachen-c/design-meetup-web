@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Toast } from "@/components/Toast";
 import { BingoPreview, TeamSection } from "@/components/bingo/BingoPreview";
-import { BingoStamp } from "@/components/bingo/BingoTab";
+import { BingoStamp } from "@/components/bingo/BingoWin";
 import { ManageBillingButton } from "@/components/portal/ManageBillingButton";
 import { MemberIdCard } from "@/components/portal/MemberIdCard";
 import { SlackJoinCard } from "@/components/portal/SlackJoinCard";

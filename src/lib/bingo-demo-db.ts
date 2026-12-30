@@ -1,8 +1,9 @@
 // Sample data for `npm run dev:bingo`, in memory, behind just enough of the
 // Supabase query API that src/lib/bingo-service.ts runs unchanged on top of it.
-// Only imports the stage list, so tests can load it directly. See src/lib/bingo-db.ts for when
+// Only imports the stage list and sample photo, so tests can load it directly. See src/lib/bingo-db.ts for when
 // it is used (never in production).
 
+import { DEMO_PHOTO } from "./bingo-demo-photo.ts";
 import { DEMO_STAGES, DEMO_START, type DemoStage } from "./bingo-demo-stages.ts";
 
 type Row = Record<string, unknown>;
@@ -172,8 +173,6 @@ const PEOPLE: Person[] = [
   ["alexandrina", "Alexandrina Montgomery-Vasquez", "Chicago", "SAIC", "2022", "Principal product designer", "Greywater", "2026-03"],
   ["ines", "Inês Duarte", "Lisbon", "IADE", "2024", "Product designer", "Mar", "2026-11"],
 ];
-
-const DEMO_PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><rect width="960" height="540" fill="#e8ebf0"/><rect y="400" width="960" height="140" fill="#d5dae2"/><g fill="#9aa4b2"><circle cx="350" cy="230" r="72"/><path d="M220 460c0-90 58-140 130-140s130 50 130 140z"/></g><g fill="#7b8696"><circle cx="610" cy="230" r="72"/><path d="M480 460c0-90 58-140 130-140s130 50 130 140z"/></g><text x="480" y="505" font-family="sans-serif" font-size="24" fill="#566070" text-anchor="middle">Sample photo</text></svg>`;
 
 export type DemoDb = ReturnType<typeof createDemoDb>;
 

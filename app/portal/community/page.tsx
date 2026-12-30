@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Primary } from "@/components/Primary";
+import { MemberDirectory } from "@/components/bingo/MemberDirectory";
+import { bingoVisible, getBingoCard, listBingoWinnerIds } from "@/lib/bingo-service";
 import { LUMA_CALENDAR_EMBED_SRC, LUMA_PROFILE_URL } from "@/lib/luma";
-import { requirePaidMembership } from "@/lib/portal-access";
+import { listDirectoryMembers } from "@/lib/member-directory";
+import { isOrganizerSession, requirePaidMembership } from "@/lib/portal-access";
 
 export const metadata: Metadata = {
   title: "Community",
@@ -9,7 +12,11 @@ export const metadata: Metadata = {
 };
 
 export default async function PortalCommunityPage() {
-  await requirePaidMembership("/portal/community");
+  const user = await requirePaidMembership("/portal/community");
+  // The directory ships with Coffee Chat Bingo, behind the same flag.
+  const directory = (await bingoVisible(await isOrganizerSession(user)))
+    ? await Promise.all([listDirectoryMembers(), getBingoCard(user.id), listBingoWinnerIds()])
+    : null;
   return (
     <main className="w-full px-[clamp(20px,6vw,96px)] pt-[clamp(32px,5vw,64px)] pb-24">
       <section
@@ -63,11 +70,20 @@ export default async function PortalCommunityPage() {
         >
           Member directory
         </h2>
-        <div className="upcoming-events-frame mt-8 grid place-items-center rounded-[20px] bg-gray-200">
-          <p className="m-0 text-base tracking-[-0.04em] text-muted">
-            Coming soon! ;)
-          </p>
-        </div>
+        {directory ? (
+          <MemberDirectory
+            members={directory[0]}
+            viewerId={user.id}
+            metIds={directory[1].filter((entry) => entry.status === "approved").map((entry) => entry.partner.id)}
+            winnerIds={[...directory[2]]}
+          />
+        ) : (
+          <div className="upcoming-events-frame mt-8 grid place-items-center rounded-[20px] bg-gray-200">
+            <p className="m-0 text-base tracking-[-0.04em] text-muted">
+              Coming soon! ;)
+            </p>
+          </div>
+        )}
       </section>
     </main>
   );

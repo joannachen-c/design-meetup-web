@@ -7,6 +7,7 @@ import { Primary } from "@/components/Primary";
 import {
   BINGO_CHANNEL,
   BINGO_SEASON,
+  cellsFromEntries,
   shortDate,
   squareById,
   type BingoCardEntry,
@@ -14,7 +15,7 @@ import {
   type BingoPerson,
   type SeasonPhase,
 } from "@/lib/bingo";
-import { BingoBoard, cellsFromEntries } from "./BingoBoard";
+import { BingoBoard } from "./BingoBoard";
 import { BINGO_CHANNEL_URL, HowToSheet, LogChatSheet, PrizesSheet } from "./BingoSheets";
 import { GiftIcon, PersonAvatar, QuestionIcon, Sheet, SlackHashIcon } from "./ui";
 
@@ -53,12 +54,15 @@ export function BingoTab({
   viewerId,
   entries,
   members,
+  today,
   phase,
   celebration,
 }: {
   viewerId: string;
   entries: BingoCardEntry[];
   members: BingoPerson[];
+  /** YYYY-MM-DD in the season's time zone, from the server. */
+  today: string;
   phase: SeasonPhase;
   celebration: BingoCelebration | null;
 }) {
@@ -117,6 +121,7 @@ export function BingoTab({
           squareId={overlay.squareId}
           viewerId={viewerId}
           members={members}
+          today={today}
           entries={entries}
           onClose={close}
           onSent={() => router.refresh()}

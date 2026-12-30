@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BingoTab } from "@/components/bingo/BingoTab";
 import { seasonPhase } from "@/lib/bingo";
+import { bingoToday } from "@/lib/bingo-db";
 import { bingoVisible, getBingoCard, listBingoMembers, pendingCelebration } from "@/lib/bingo-service";
 import { isOrganizerSession, requirePaidMembership } from "@/lib/portal-access";
 
@@ -20,12 +21,14 @@ export default async function PortalBingoPage() {
     pendingCelebration(user.id),
   ]);
 
+  const today = bingoToday();
   return (
     <BingoTab
       viewerId={user.id}
       entries={entries}
       members={members}
-      phase={seasonPhase()}
+      today={today}
+      phase={seasonPhase(today)}
       celebration={celebration}
     />
   );

@@ -1,4 +1,3 @@
-import { createAdminClient } from "./auth";
 import { supabaseAuthConfigured } from "./auth-session";
 import {
   BINGO_CHANNEL,
@@ -11,13 +10,13 @@ import {
   newLogProblem,
   openSquareIds,
   reminderDue,
-  seasonToday,
   type BingoCardEntry,
   type BingoCelebration,
   type BingoNotification,
   type BingoPerson,
   type CardEntry,
 } from "./bingo";
+import { bingoDb, bingoDemoOn, bingoToday, demoDb } from "./bingo-db";
 import { displayNameFromEmail, hasPortalAccess, normalizeMembershipStatus } from "./membership";
 import { DEMO_EMAIL, userHasPortalAccess } from "./membership-service";
 import { postSlackMessage } from "./slack";
@@ -39,9 +38,10 @@ let tablesReady: boolean | null = null;
 let tablesCheckedAt = 0;
 
 export async function bingoTablesAvailable() {
+  if (bingoDemoOn()) return true;
   if (!supabaseAuthConfigured()) return false;
   if (tablesReady || (tablesReady === false && Date.now() - tablesCheckedAt < 30_000)) return tablesReady;
-  const { error } = await createAdminClient().from("coffee_chat_logs").select("id").limit(1);
+  const { error } = await bingoDb().from("coffee_chat_logs").select("id").limit(1);
   tablesReady = !error;
   tablesCheckedAt = Date.now();
   if (error) console.warn("Coffee Chat Bingo tables not available", error.message);
@@ -49,7 +49,7 @@ export async function bingoTablesAvailable() {
 }
 
 export async function bingoVisible(organizer: boolean) {
-  return (bingoFlagOn() || organizer) && (await bingoTablesAvailable());
+  return (bingoFlagOn() || organizer || bingoDemoOn()) && (await bingoTablesAvailable());
 }
 
 // ---------------------------------------------------------------------------
@@ -66,7 +66,7 @@ function personFromProfile(row: ProfileRow): BingoPerson {
 async function peopleByIds(ids: string[]) {
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length) return new Map<string, BingoPerson & { email: string | null }>();
-  const { data, error } = await createAdminClient()
+  const { data, error } = await bingoDb()
     .from("profiles")
     .select("id,email,display_name,avatar_url")
     .in("id", unique);
@@ -78,7 +78,7 @@ async function peopleByIds(ids: string[]) {
 
 /** Everyone who can be picked as a chat partner: members with portal access. */
 export async function listBingoMembers(): Promise<BingoPerson[]> {
-  const { data, error } = await createAdminClient()
+  const { data, error } = await bingoDb()
     .from("memberships")
     .select("status,profiles(id,email,display_name,avatar_url)");
   if (error) throw new Error(`Could not load members: ${error.message}`);
@@ -95,7 +95,7 @@ export async function listBingoMembers(): Promise<BingoPerson[]> {
 async function slackIdsByEmail(emails: Array<string | null>) {
   const list = [...new Set(emails.flatMap((email) => (email ? [email.trim().toLowerCase()] : [])))];
   if (!list.length) return new Map<string, string>();
-  const { data } = await createAdminClient()
+  const { data } = await bingoDb()
     .from("slack_members")
     .select("email,slack_user_id")
     .in("email", list);
@@ -126,7 +126,7 @@ const LOG_COLUMNS =
   "id,season,square_id,logger_id,partner_id,chatted_on,photo_path,status,decline_reason,source_log_id,created_at,decided_at";
 
 async function liveLogs(loggerId: string) {
-  const { data, error } = await createAdminClient()
+  const { data, error } = await bingoDb()
     .from("coffee_chat_logs")
     .select(LOG_COLUMNS)
     .eq("season", SEASON)
@@ -167,7 +167,7 @@ const PHOTO_TYPES: Record<string, string> = {
 const isUniqueViolation = (error: { code?: string } | null) => error?.code === "23505";
 
 async function notify(userId: string, kind: string, actorId: string, logId: string) {
-  const { error } = await createAdminClient()
+  const { error } = await bingoDb()
     .from("portal_notifications")
     .insert({ user_id: userId, kind, actor_id: actorId, log_id: logId });
   if (error) console.error("bingo notification failed", { kind, error: error.message });
@@ -185,13 +185,18 @@ export async function createBingoLog(input: {
   if (!ext) return fail(400, "Photos need to be JPG, PNG, WebP or HEIC.");
   if (input.photo.size > MAX_PHOTO_BYTES) return fail(400, "That photo is over 8 MB. Try a smaller one.");
 
-  const problem = newLogProblem({ ...input, entries: entriesOf(await liveLogs(input.loggerId)) });
+  const problem = newLogProblem({
+    ...input,
+    entries: entriesOf(await liveLogs(input.loggerId)),
+    today: bingoToday(),
+  });
   if (problem) return fail(400, problem);
-  if (!(await userHasPortalAccess(input.partnerId))) {
+  // Demo members only exist in the demo store, and are all active.
+  if (!bingoDemoOn() && !(await userHasPortalAccess(input.partnerId))) {
     return fail(400, "They need an active membership to play bingo.");
   }
 
-  const admin = createAdminClient();
+  const admin = bingoDb();
   const id = crypto.randomUUID();
   const photoPath = `${SEASON}/${id}.${ext}`;
   const upload = await admin.storage
@@ -223,7 +228,7 @@ export async function createBingoLog(input: {
 }
 
 async function getLog(logId: string) {
-  const { data, error } = await createAdminClient()
+  const { data, error } = await bingoDb()
     .from("coffee_chat_logs")
     .select(LOG_COLUMNS)
     .eq("id", logId)
@@ -243,7 +248,7 @@ export async function decideBingoLog(input: {
   if (!log || log.partner_id !== input.userId) return fail(404, "That chat isn’t waiting on you.");
   if (log.status !== "pending") return fail(409, "You’ve already answered this one.");
 
-  const admin = createAdminClient();
+  const admin = bingoDb();
   const decidedAt = new Date().toISOString();
 
   if (input.action === "decline") {
@@ -273,7 +278,7 @@ export async function decideBingoLog(input: {
   // "Add them to my card too": a second, already-approved entry on the approver's card.
   let addedBack = false;
   if (input.addBackSquareId) {
-    const today = seasonToday();
+    const today = bingoToday();
     const problem = newLogProblem({
       loggerId: input.userId,
       partnerId: log.logger_id,
@@ -310,8 +315,17 @@ export async function decideBingoLog(input: {
 // ---------------------------------------------------------------------------
 // Wins
 
+/** Posts in the channel. The demo only keeps the text, so sample wins never reach Slack. */
+async function announce(text: string) {
+  if (bingoDemoOn()) {
+    demoDb().slackPosts.push(text);
+    return true;
+  }
+  return postSlackMessage(BINGO_CHANNEL.id, text);
+}
+
 async function claimWin(userId: string, kind: "bingo" | "full_card") {
-  const { data, error } = await createAdminClient()
+  const { data, error } = await bingoDb()
     .from("coffee_chat_bingo_wins")
     .upsert({ season: SEASON, user_id: userId, kind }, { onConflict: "season,user_id,kind", ignoreDuplicates: true })
     .select("kind");
@@ -342,12 +356,11 @@ async function recordWins(userId: string) {
       const person = people.get(id);
       return { name: person?.name ?? "A member", slackUserId: person?.email ? slackIds.get(person.email.toLowerCase()) : null };
     };
-    const posted = await postSlackMessage(
-      BINGO_CHANNEL.id,
+    const posted = await announce(
       bingoAnnouncement({ kind, winner: withSlack(userId), partners: partnerIds.map(withSlack) }),
     );
     if (posted) {
-      await createAdminClient()
+      await bingoDb()
         .from("coffee_chat_bingo_wins")
         .update({ slack_posted_at: new Date().toISOString() })
         .match({ season: SEASON, user_id: userId, kind });
@@ -358,7 +371,7 @@ async function recordWins(userId: string) {
 
 /** A win the member hasn't seen the celebration for yet. */
 export async function pendingCelebration(userId: string): Promise<BingoCelebration | null> {
-  const { data } = await createAdminClient()
+  const { data } = await bingoDb()
     .from("coffee_chat_bingo_wins")
     .select("kind")
     .eq("season", SEASON)
@@ -376,7 +389,7 @@ export async function pendingCelebration(userId: string): Promise<BingoCelebrati
 }
 
 export async function markCelebrated(userId: string) {
-  await createAdminClient()
+  await bingoDb()
     .from("coffee_chat_bingo_wins")
     .update({ celebrated_at: new Date().toISOString() })
     .eq("season", SEASON)
@@ -386,7 +399,7 @@ export async function markCelebrated(userId: string) {
 
 /** Members with this season's bingo stamp. */
 export async function listBingoWinnerIds() {
-  const { data } = await createAdminClient()
+  const { data } = await bingoDb()
     .from("coffee_chat_bingo_wins")
     .select("user_id")
     .eq("season", SEASON)
@@ -401,7 +414,7 @@ export async function getBingoPhoto(logId: string, viewerId: string, organizer: 
   const log = await getLog(logId);
   if (!log) return null;
   if (!organizer && viewerId !== log.logger_id && viewerId !== log.partner_id) return null;
-  const { data } = await createAdminClient().storage.from(PHOTO_BUCKET).download(log.photo_path);
+  const { data } = await bingoDb().storage.from(PHOTO_BUCKET).download(log.photo_path);
   if (!data) return null;
   return { bytes: Buffer.from(await data.arrayBuffer()), contentType: data.type || "image/jpeg" };
 }
@@ -413,7 +426,7 @@ export const bingoPhotoUrl = (logId: string) => `/api/portal/bingo/photos/${logI
 
 
 export async function listBingoNotifications(userId: string): Promise<BingoNotification[]> {
-  const admin = createAdminClient();
+  const admin = bingoDb();
   const { data, error } = await admin
     .from("portal_notifications")
     .select("id,kind,actor_id,log_id,created_at,read_at")
@@ -461,7 +474,7 @@ export async function listBingoNotifications(userId: string): Promise<BingoNotif
 
 /** Approvals and declines are read once the bell is opened; requests stay until answered. */
 export async function markBingoNotificationsRead(userId: string) {
-  await createAdminClient()
+  await bingoDb()
     .from("portal_notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("user_id", userId)
@@ -470,7 +483,7 @@ export async function markBingoNotificationsRead(userId: string) {
 }
 
 async function markRequestRead(logId: string) {
-  await createAdminClient()
+  await bingoDb()
     .from("portal_notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("log_id", logId)
@@ -488,7 +501,7 @@ export async function answerBingoRequest(input: Parameters<typeof decideBingoLog
 // Season reminders (cron)
 
 export async function bingoSeasonStats() {
-  const admin = createAdminClient();
+  const admin = bingoDb();
   const [chats, bingos] = await Promise.all([
     admin
       .from("coffee_chat_logs")
@@ -506,15 +519,15 @@ export async function bingoSeasonStats() {
 }
 
 export async function runBingoReminders(now = new Date()) {
-  const admin = createAdminClient();
+  const admin = bingoDb();
   const { data } = await admin.from("slack_posts").select("key").like("key", `${SEASON}:%`);
-  const due = reminderDue(seasonToday(now), new Set((data ?? []).map((row) => row.key as string)));
+  const due = reminderDue(bingoToday(now), new Set((data ?? []).map((row) => row.key as string)));
   if (!due) return { posted: null };
 
   // Claim the key first so overlapping cron runs can't double-post.
   const claim = await admin.from("slack_posts").insert({ key: due.key });
   if (claim.error) return { posted: null };
-  const posted = await postSlackMessage(BINGO_CHANNEL.id, due.text(await bingoSeasonStats()));
+  const posted = await announce(due.text(await bingoSeasonStats()));
   if (!posted) {
     await admin.from("slack_posts").delete().eq("key", due.key);
     return { posted: null, failed: due.key };

@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import { PortalHeader } from "@/components/portal/PortalHeader";
 import { requireUser } from "@/lib/auth";
+import { BingoDemoBar } from "@/components/bingo/BingoDemoBar";
+import { bingoDemoOn, demoDb } from "@/lib/bingo-db";
 import { bingoVisible, listBingoNotifications } from "@/lib/bingo-service";
 import { displayNameFromEmail } from "@/lib/membership";
 import {
@@ -44,6 +46,7 @@ export default async function PortalLayout({
         notifications={notifications}
       />
       {children}
+      {bingo && bingoDemoOn() ? <BingoDemoBar slackPost={demoDb().slackPosts.at(-1) ?? null} /> : null}
     </div>
   );
 }

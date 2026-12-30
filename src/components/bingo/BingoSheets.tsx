@@ -5,7 +5,6 @@ import { Primary } from "@/components/Primary";
 import {
   BINGO_CHANNEL,
   BINGO_SEASON,
-  seasonToday,
   squareById,
   type BingoCardEntry,
   type BingoPerson,
@@ -27,6 +26,7 @@ export function LogChatSheet({
   viewerId,
   members,
   entries,
+  today,
   onClose,
   onSent,
 }: {
@@ -34,11 +34,11 @@ export function LogChatSheet({
   viewerId: string;
   members: BingoPerson[];
   entries: BingoCardEntry[];
+  today: string;
   onClose: () => void;
   onSent: () => void;
 }) {
   const square = squareById(squareId);
-  const today = seasonToday();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<BingoPerson | null>(null);
   const [date, setDate] = useState(today < BINGO_SEASON.endsOn ? today : BINGO_SEASON.endsOn);

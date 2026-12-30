@@ -17,6 +17,7 @@ import {
   seasonToday,
   shortDate,
 } from "../src/lib/bingo.ts";
+import { DEMO_TODAY, DEMO_VIEWER_ID, createDemoDb } from "../src/lib/bingo-demo-db.ts";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const ids = BINGO_SQUARES.map((square) => square.id);
@@ -156,4 +157,44 @@ test("the Bingo tab and bell only show when bingo is visible", async () => {
   const page = await read("app/portal/bingo/page.tsx");
   assert.match(page, /await requirePaidMembership\("\/portal\/bingo"\)/);
   assert.match(page, /if \(!\(await bingoVisible\(await isOrganizerSession\(user\)\)\)\) notFound\(\);/);
+});
+
+test("the local demo can never turn on in production or next to real Supabase data", async () => {
+  const db = await read("src/lib/bingo-db.ts");
+  assert.match(db, /process\.env\.NODE_ENV === "development" &&/);
+  assert.match(db, /process\.env\.BINGO_DEMO\?\.trim\(\)\.toLowerCase\(\) === "on" &&\s*!supabaseAuthConfigured\(\)/);
+  const route = await read("app/api/dev/bingo-demo/route.ts");
+  assert.match(route, /POST\(request: Request\) \{\s*if \(!bingoDemoOn\(\)\) return new NextResponse\(null, \{ status: 404 \}\);/);
+  const service = await read("src/lib/bingo-service.ts");
+  assert.match(service, /if \(bingoDemoOn\(\)\) \{\s*demoDb\(\)\.slackPosts\.push\(text\);\s*return true;/);
+  assert.equal(service.match(/postSlackMessage\(/g).length, 1);
+});
+
+test("the demo starts one chat away from bingo and enforces the live-entry rules", async () => {
+  const db = createDemoDb();
+  const card = async () =>
+    (await db.from("coffee_chat_logs").select("*").eq("logger_id", DEMO_VIEWER_ID)).data;
+  const approved = (await card()).filter((row) => row.status === "approved").map((row) => row.square_id);
+  assert.equal(seasonPhase(DEMO_TODAY), "open");
+  assert.equal(completedLines(approved).length, 0);
+  assert.equal(completedLines([...approved, "city"]).length, 1);
+  for (const row of (await db.from("coffee_chat_logs").select("*")).data) assert.ok(ids.includes(row.square_id));
+
+  const log = { season: BINGO_SEASON.id, logger_id: DEMO_VIEWER_ID, square_id: "city", partner_id: "hannah" };
+  assert.equal((await db.from("coffee_chat_logs").insert(log)).error, null);
+  assert.equal((await db.from("coffee_chat_logs").insert({ ...log, partner_id: "leo" })).error.code, "23505");
+  assert.equal((await db.from("coffee_chat_logs").insert({ ...log, square_id: "event" })).error.code, "23505");
+  db.reset();
+  assert.ok(!(await card()).some((row) => row.square_id === "city"));
+});
+
+test("server-rendered bingo pieces only take components from client files", async () => {
+  // Calling a helper exported by a "use client" file throws at request time, which builds don't catch.
+  for (const path of ["src/components/bingo/BingoPreview.tsx", "app/portal/page.tsx", "app/portal/community/page.tsx"]) {
+    const source = await read(path);
+    assert.doesNotMatch(source, /^"use client"/);
+    for (const [, names] of source.matchAll(/import \{ ([^}]+) \} from "(?:\.\/|@\/components\/bingo\/)[^"]+"/g)) {
+      for (const name of names.split(",")) assert.match(name.trim(), /^[A-Z]/, `${path} imports ${name}`);
+    }
+  }
 });

@@ -162,6 +162,12 @@ export type BingoCardEntry = {
   partner: BingoPerson;
 };
 
+/** A card keyed by square id; declined logs are left out by the server. */
+export type BingoCells = Record<string, BingoCardEntry | undefined>;
+
+export const cellsFromEntries = (entries: BingoCardEntry[]): BingoCells =>
+  Object.fromEntries(entries.map((entry) => [entry.squareId, entry]));
+
 export type BingoCelebration = { kind: "bingo" | "full_card"; partners: BingoPerson[] };
 
 export type BingoNotification = {

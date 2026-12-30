@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { BINGO_SEASON, BINGO_SQUARES, CORE_TEAM, type BingoCardEntry } from "@/lib/bingo";
-import { MiniBoard, cellsFromEntries } from "./BingoBoard";
+import { BINGO_SEASON, BINGO_SQUARES, CORE_TEAM, cellsFromEntries, type BingoCardEntry } from "@/lib/bingo";
+import { MiniBoard } from "./BingoBoard";
 
 /** Portal Home card that opens the Bingo tab. */
 export function BingoPreview({ entries }: { entries: BingoCardEntry[] }) {

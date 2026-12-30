@@ -6,16 +6,10 @@ import {
   BINGO_SQUARES,
   completedLines,
   shortDate,
-  type BingoCardEntry,
+  type BingoCells,
   type BingoSquare,
 } from "@/lib/bingo";
 import { CheckIcon, ClockIcon, InfoIcon, PersonAvatar, PlusIcon } from "./ui";
-
-/** A card keyed by square id; declined logs are left out by the server. */
-export type BingoCells = Record<string, BingoCardEntry | undefined>;
-
-export const cellsFromEntries = (entries: BingoCardEntry[]): BingoCells =>
-  Object.fromEntries(entries.map((entry) => [entry.squareId, entry]));
 
 const approvedIds = (cells: BingoCells) =>
   Object.values(cells)

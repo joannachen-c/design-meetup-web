@@ -1,5 +1,5 @@
 import { listApprovedSignupEmails } from "./approved-signups-store";
-import { createAdminClient } from "./auth";
+import { bingoDb } from "./bingo-db";
 import { cohortForEmail, cohortJoinedAt, type Cohort } from "./cohort";
 import { displayNameFromEmail, hasPortalAccess, normalizeMembershipStatus } from "./membership";
 import { DEMO_EMAIL } from "./membership-service";
@@ -35,7 +35,7 @@ type Row = {
 
 /** Members with portal access, for the Community directory. */
 export async function listDirectoryMembers(): Promise<DirectoryMember[]> {
-  const admin = createAdminClient();
+  const admin = bingoDb();
   const { data, error } = await admin
     .from("memberships")
     .select("status,profiles(id,email,display_name,avatar_url,school,year,company,position,location,created_at)");

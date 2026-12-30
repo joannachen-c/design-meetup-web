@@ -327,7 +327,7 @@ function ApproveSheet({
                     <select
                       value={addBackSquareId}
                       onChange={(event) => setAddBackSquareId(event.target.value)}
-                      className="h-11 w-full rounded-[10px] border-0 bg-surface-muted px-3 text-base text-ink outline-none focus-visible:outline-2 focus-visible:outline-ink"
+                      className="h-11 w-full rounded-[10px] border-0 border-r-12 border-solid border-transparent bg-surface-muted pl-3 text-base text-ink outline-none focus-visible:outline-2 focus-visible:outline-ink"
                     >
                       {options.map((id) => (
                         <option key={id} value={id}>

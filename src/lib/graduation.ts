@@ -14,7 +14,7 @@ export const GRAD_MONTHS = [
 ] as const;
 
 export const GRAD_YEAR_MIN = 1990;
-export const GRAD_YEAR_MAX = 2027;
+export const GRAD_YEAR_MAX = 2029;
 
 export const GRAD_YEARS = Array.from(
   { length: GRAD_YEAR_MAX - GRAD_YEAR_MIN + 1 },

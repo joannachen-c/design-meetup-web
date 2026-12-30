@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AvatarImage } from "@/components/portal/AvatarImage";
+import { Primary } from "@/components/Primary";
 
 export type PersonLike = { id: string; name: string; avatarUrl: string | null };
 
@@ -69,12 +70,15 @@ export function Sheet({
   title,
   children,
   wide = false,
+  hero,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   wide?: boolean;
+  /** A picture above the title; centers the window's heading. */
+  hero?: ReactNode;
 }) {
   const reduce = useReducedMotion();
   const titleId = useId();
@@ -83,7 +87,8 @@ export function Sheet({
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      // An open dropdown inside the sheet handles its own Escape first.
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     document.addEventListener("keydown", onKey);
     panelRef.current?.focus();
@@ -116,15 +121,19 @@ export function Sheet({
             exit={reduce ? { opacity: 0 } : { y: 16, opacity: 0 }}
             transition={{ duration: reduce ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <h2 id={titleId} className="m-0 text-2xl font-bold leading-tight tracking-[-0.04em]">
+            {hero}
+            <div className={hero ? "mt-6 text-center" : "mb-6 flex items-start justify-between gap-4"}>
+              <h2
+                id={titleId}
+                className={`m-0 font-bold leading-tight tracking-[-0.04em] ${hero ? "text-[32px]" : "text-2xl"}`}
+              >
                 {title}
               </h2>
               <button
                 type="button"
                 aria-label="Close"
                 onClick={onClose}
-                className="-mt-1 -mr-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-muted transition-colors hover:bg-surface-muted hover:text-ink"
+                className={`grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-muted transition-colors hover:bg-surface-muted hover:text-ink ${hero ? "absolute top-4 right-4" : "-mt-1 -mr-2"}`}
               >
                 <CloseIcon />
               </button>
@@ -137,11 +146,64 @@ export function Sheet({
   );
 }
 
-export function SquareTag({ children }: { children: ReactNode }) {
+/** After sending or approving: the chat's photo, who it was with, and one short line. */
+export function ChatDoneSheet({
+  onClose,
+  title,
+  line,
+  photoUrl,
+  person,
+  status,
+  children,
+}: {
+  onClose: () => void;
+  title: string;
+  line: string;
+  photoUrl: string | null;
+  person: PersonLike | null;
+  status: "pending" | "approved";
+  children?: ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const pop = (delay: number) => ({
+    initial: reduce ? false : { scale: 0.8, opacity: 0 },
+    animate: { scale: 1, opacity: 1 },
+    transition: { type: "spring" as const, stiffness: 320, damping: 20, delay: reduce ? 0 : delay },
+  });
+  const hero = (
+    <div className="relative mx-auto mt-2 w-fit">
+      <motion.div {...pop(0.08)}>
+        {photoUrl && !photoFailed ? (
+          // eslint-disable-next-line @next/next/no-img-element -- object URL or private photo
+          <img
+            src={photoUrl}
+            alt=""
+            onError={() => setPhotoFailed(true)}
+            className="block h-36 w-48 -rotate-3 rounded-[16px] bg-surface-muted object-cover shadow-[0_8px_24px_rgb(18_24_38/0.16)] ring-4 ring-white"
+          />
+        ) : person ? (
+          <PersonAvatar person={person} size={104} />
+        ) : null}
+      </motion.div>
+      <motion.span
+        {...pop(0.22)}
+        className={`absolute -right-3 -bottom-3 grid size-12 place-items-center rounded-full text-ink ring-4 ring-white ${status === "approved" ? "bg-accent-primary" : "bg-[#ffd66b]"}`}
+      >
+        {status === "approved" ? <CheckIcon size={24} /> : <ClockIcon size={24} />}
+      </motion.span>
+    </div>
+  );
   return (
-    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-accent-primary px-2.5 py-1 text-sm leading-none text-ink">
-      {children}
-    </span>
+    <Sheet open onClose={onClose} title={title} hero={hero}>
+      <p className="m-0 mt-2 text-center text-base text-muted">{line}</p>
+      <div className="mt-7 grid gap-2">
+        <Primary fullWidth variant="secondary" className="justify-center!" onClick={onClose}>
+          Done
+        </Primary>
+        {children}
+      </div>
+    </Sheet>
   );
 }
 
@@ -168,8 +230,8 @@ export const CheckIcon = ({ size = 16 }: { size?: number }) => (
     <path d="m5 12.5 4.5 4.5L19 7.5" />
   </svg>
 );
-export const ClockIcon = () => (
-  <svg {...icon} width={14} height={14}>
+export const ClockIcon = ({ size = 14 }: { size?: number }) => (
+  <svg {...icon} width={size} height={size}>
     <circle cx="12" cy="12" r="9" />
     <path d="M12 7v5l3 2" />
   </svg>
@@ -222,8 +284,8 @@ export const GiftIcon = () => (
     <path d="M12 7c-1.5-3-5-3.5-5-1.5S10 7 12 7Zm0 0c1.5-3 5-3.5 5-1.5S14 7 12 7Z" />
   </svg>
 );
-/** Round checkbox: softer than the browser default. */
-export function RoundCheck({
+/** Checkbox row. Square box and an outline, so it reads as something you can switch on and off. */
+export function CheckRow({
   checked,
   onChange,
   label,
@@ -240,16 +302,16 @@ export function RoundCheck({
       role="checkbox"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 bg-surface-muted p-4 text-left"
+      className="group flex w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 bg-transparent p-4 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-ink"
     >
       <span
         aria-hidden
         className={[
-          "grid size-6 shrink-0 place-items-center rounded-full transition-colors duration-150",
-          checked ? "bg-ink text-accent-primary" : "bg-white ring-2 ring-gray-300 ring-inset",
+          "grid size-6 shrink-0 place-items-center rounded-[7px] transition-[background-color,box-shadow,scale] duration-150 group-active:scale-90 motion-reduce:transition-none",
+          checked ? "bg-ink text-white" : "bg-white ring-2 ring-gray-400 ring-inset group-hover:ring-ink",
         ].join(" ")}
       >
-        {checked ? <CheckIcon size={14} /> : null}
+        {checked ? <CheckIcon size={16} /> : null}
       </span>
       <span className="grid gap-0.5">
         <span className="text-base font-bold text-ink">{label}</span>

@@ -158,10 +158,9 @@ export default async function PortalHomePage({
         </div>
       </div>
 
-      {bingo ? <BingoPreview entries={bingoEntries} /> : null}
-
-      <div className="mb-12 lg:mb-16">
+      <div className="mb-12 grid gap-3 lg:mb-16">
         <SlackJoinCard joined={hasJoinedSlack} />
+        {bingo ? <BingoPreview entries={bingoEntries} /> : null}
       </div>
 
       <h2 className="m-0 mb-6 text-xl font-bold tracking-[-0.04em]">

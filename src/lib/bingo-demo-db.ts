@@ -1,7 +1,9 @@
 // Sample data for `npm run dev:bingo`, in memory, behind just enough of the
 // Supabase query API that src/lib/bingo-service.ts runs unchanged on top of it.
-// No imports, so tests can load it directly. See src/lib/bingo-db.ts for when
+// Only imports the stage list, so tests can load it directly. See src/lib/bingo-db.ts for when
 // it is used (never in production).
+
+import { DEMO_STAGES, DEMO_START, type DemoStage } from "./bingo-demo-stages.ts";
 
 type Row = Record<string, unknown>;
 type DbError = { code: string; message: string };
@@ -9,7 +11,7 @@ type Result = { data: Row[] | null; error: DbError | null; count: number | null 
 
 export const DEMO_VIEWER_ID = "0dc29875-5afe-4501-ac59-4b46ef1c242f";
 const DEMO_SEASON = "2027-winter";
-/** The demo pretends it's mid-season, so chats can be logged at any time of year. */
+/** Mid-season, so chats can be logged at any time of year. Stages can set another date. */
 export const DEMO_TODAY = "2027-02-10";
 
 const duplicate: DbError = { code: "23505", message: "duplicate key value violates unique constraint" };
@@ -46,10 +48,13 @@ class Query implements PromiseLike<Result> {
   private payload: Row = {};
   private tables: Record<string, Row[]>;
   private table: string;
+  /** Updates find nothing, as if someone else got there first. */
+  private beaten: () => boolean;
 
-  constructor(tables: Record<string, Row[]>, table: string) {
+  constructor(tables: Record<string, Row[]>, table: string, beaten: () => boolean = () => false) {
     this.tables = tables;
     this.table = table;
+    this.beaten = beaten;
   }
 
   // Rows always come back whole; callers only read the columns they asked for.
@@ -132,6 +137,7 @@ class Query implements PromiseLike<Result> {
     }
 
     let hits = rows.filter((row) => this.filters.every((test) => test(row)));
+    if (this.action === "update" && this.beaten()) hits = [];
     if (this.action === "update") hits.forEach((row) => Object.assign(row, this.payload));
     if (this.action === "delete") this.tables[this.table] = rows.filter((row) => !hits.includes(row));
     const count = hits.length;
@@ -163,6 +169,7 @@ const PEOPLE: Person[] = [
   ["grace", "Grace Liu", "New York", "NYU", "2026", "Design engineer", "Paperplane", "2026-03"],
   ["noah", "Noah Fischer", "Berlin", null, null, "Founder", "Smallbatch", "2026-11"],
   ["rachel", "Rachel Tan", "Los Angeles", "Cal Poly", "2023", "Design lead", "Orbit", "2026-03"],
+  ["alexandrina", "Alexandrina Montgomery-Vasquez", "Chicago", "SAIC", "2022", "Principal product designer", "Greywater", "2026-03"],
   ["ines", "Inês Duarte", "Lisbon", "IADE", "2024", "Product designer", "Mar", "2026-11"],
 ];
 
@@ -176,10 +183,15 @@ export function createDemoDb() {
   /** What the bot would have said in the channel, newest last. */
   const slackPosts: string[] = [];
 
-  const from = (table: string) => new Query(tables, table);
+  let today = DEMO_TODAY;
+  let trouble: DemoStage["trouble"] | null = null;
+  let stageId = DEMO_START;
+
+  const from = (table: string) => new Query(tables, table, () => trouble === "answered" && table === "coffee_chat_logs");
   const storage = {
     from: () => ({
       upload: async (path: string, bytes: BlobPart, options: { contentType: string }) => {
+        if (trouble === "upload") return { data: null, error: { message: "Demo: upload failed" } };
         files.set(path, new Blob([bytes], { type: options.contentType }));
         return { data: { path }, error: null };
       },
@@ -191,7 +203,8 @@ export function createDemoDb() {
     }),
   };
 
-  function reset() {
+  /** Starts over at one of the stages in bingo-demo-stages.ts. */
+  function load(stage: DemoStage) {
     for (const table of Object.keys(tables)) delete tables[table];
     files.clear();
     slackPosts.length = 0;
@@ -225,28 +238,52 @@ export function createDemoDb() {
       photo_path: "demo.svg",
       status,
     });
-    const request = log("focus", "maya", DEMO_VIEWER_ID, "2027-02-09", "pending");
-    const approved = log("intro", DEMO_VIEWER_ID, "jordan", "2027-02-02", "approved");
-    // One square ("Different city") away from a top-row bingo.
-    tables.coffee_chat_logs = [
-      log("school", DEMO_VIEWER_ID, "daniel", "2027-01-14", "approved"),
-      log("cohort0", DEMO_VIEWER_ID, "marcus", "2027-01-19", "approved"),
-      log("founder", DEMO_VIEWER_ID, "priya", "2027-01-22", "approved"),
-      log("startup", DEMO_VIEWER_ID, "chloe", "2027-01-27", "approved"),
-      approved,
-      log("side", DEMO_VIEWER_ID, "ethan", "2027-02-06", "pending"),
-      request,
+    today = stage.today ?? DEMO_TODAY;
+    trouble = stage.trouble ?? null;
+    stageId = stage.id;
+
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const notice = (kind: string, actorId: string, row: Row, minutes: number, read = false): Row => ({
+      ...DEFAULTS.portal_notifications(),
+      user_id: DEMO_VIEWER_ID,
+      kind,
+      actor_id: actorId,
+      log_id: row.id,
+      created_at: ago(minutes),
+      read_at: read ? ago(60) : null,
+    });
+
+    const card = stage.card.map(([square, partner, on, status]) => log(square, DEMO_VIEWER_ID, partner, on, status));
+    const requests = (stage.requests ?? []).map(([square, from, on]) => log(square, from, DEMO_VIEWER_ID, on, "pending"));
+    if (trouble === "photo") requests.forEach((row) => (row.photo_path = "missing.heic"));
+    tables.coffee_chat_logs = [...card, ...requests];
+    tables.portal_notifications = [
+      ...requests.map((row, index) => notice("bingo_request", String(row.logger_id), row, 12 + index * 95)),
+      ...(stage.answered ?? []).map(({ square, reason, read }) => {
+        const row = card.find((entry) => entry.square_id === square)!;
+        if (reason) row.decline_reason = reason;
+        return notice(row.status === "declined" ? "bingo_declined" : "bingo_approved", String(row.partner_id), row, 60 * 26, read);
+      }),
     ];
     tables.coffee_chat_bingo_wins = [
       { season: DEMO_SEASON, user_id: "grace", kind: "bingo", celebrated_at: "2027-02-05", slack_posted_at: null },
-    ];
-    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-    tables.portal_notifications = [
-      { ...DEFAULTS.portal_notifications(), user_id: DEMO_VIEWER_ID, kind: "bingo_request", actor_id: "maya", log_id: request.id, created_at: ago(12) },
-      { ...DEFAULTS.portal_notifications(), user_id: DEMO_VIEWER_ID, kind: "bingo_approved", actor_id: "jordan", log_id: approved.id, created_at: ago(60 * 26), read_at: ago(60) },
+      ...(stage.celebrated ?? []).map((kind) => ({
+        season: DEMO_SEASON, user_id: DEMO_VIEWER_ID, kind, celebrated_at: "2027-02-10", slack_posted_at: null,
+      })),
     ];
   }
 
-  reset();
-  return { from, storage, reset, slackPosts };
+  load(DEMO_STAGES.find((stage) => stage.id === DEMO_START)!);
+  return {
+    from,
+    storage,
+    load,
+    slackPosts,
+    get today() {
+      return today;
+    },
+    get stageId() {
+      return stageId;
+    },
+  };
 }

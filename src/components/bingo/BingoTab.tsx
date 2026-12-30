@@ -259,8 +259,8 @@ export function Celebration({ celebration, onClose }: { celebration: BingoCelebr
               </div>
               <p className="m-0 mt-2 text-sm text-muted">
                 {fullCard
-                  ? `${people.length} new connections this season`
-                  : `Four new connections: ${people.map((person) => person.firstName).join(", ")}`}
+                  ? `${people.length} coffee chats this season`
+                  : `Four coffee chats: ${people.map((person) => person.firstName).join(", ")}`}
               </p>
             </>
           ) : null}

@@ -28,6 +28,8 @@ export const CORE_TEAM: TeamMember[] = [
 export type BingoSquare = {
   id: string;
   label: string;
+  /** Phones only, where the full label won't fit in three lines. */
+  shortLabel?: string;
   /** Shown when logging a chat, so people know what counts. */
   detail: string;
   /** Optional link under the detail (the team section on portal Home). */
@@ -41,7 +43,12 @@ export const BINGO_SIZE = 4;
 // 4×4: a row, column or diagonal is 4 chats, which is doable in one season.
 // Square ids are stored in the database, so rename labels freely but keep ids.
 export const BINGO_SQUARES: BingoSquare[] = [
-  { id: "city", label: "Different city", detail: "Lives somewhere other than you. Video calls count." },
+  {
+    id: "hometown",
+    label: "Same hometown or home state",
+    shortLabel: "Same hometown/state",
+    detail: "Grew up in the same city, state or region as you.",
+  },
   { id: "school", label: "Different school", detail: "Went to (or goes to) a different school than you." },
   { id: "cohort0", label: "Cohort 0", detail: "One of Design Meetup’s first members." },
   { id: "founder", label: "Startup founder", detail: "Started their own company, or is building one now." },
@@ -50,22 +57,23 @@ export const BINGO_SQUARES: BingoSquare[] = [
   { id: "startup", label: "Works at a startup", detail: "On a small, early team." },
   { id: "gradyear", label: "Same grad year", detail: "Graduated, or is graduating, the same year as you." },
   {
-    id: "focus",
-    label: "Different design focus",
-    detail: "Works in another lane of design than you: product, brand, research, motion, content, anything.",
+    id: "path",
+    label: "Same path into design",
+    detail: "Got into design the way you did: a design degree, self-taught, a bootcamp, or switching from something else.",
   },
 
   { id: "intro", label: "#intro-pairings match", detail: "Someone the bot paired you with this season." },
+  { id: "irl", label: "IRL coffee chat", detail: "Meet up in person for this one. Video calls don’t count." },
   {
-    id: "background",
-    label: "Not from design",
-    detail: "Comes from an untraditional background: studied or worked in something other than design.",
+    id: "collab",
+    label: "Has designed side project with a DM friend",
+    shortLabel: "Built with a DM friend",
+    detail: "Has worked on a side project with someone they know from Design Meetup.",
   },
-  { id: "bigtech", label: "Big tech designer", detail: "Designs at a big tech company. Ask what it’s really like." },
-  { id: "event", label: "Been to a DM event", detail: "Has come to a Design Meetup event, in person or online." },
+  { id: "birthday", label: "Same birthday month", detail: "Born in the same month as you. Any year." },
 
   { id: "xwarrior", label: "X warrior", detail: "Posts on X (Twitter) more than they’d like to admit." },
-  { id: "side", label: "Shipped a side project", detail: "Built and launched something on their own time." },
+  { id: "hobby", label: "Same hobby", detail: "Into something you’re into outside of work. Compare notes." },
   {
     id: "organizer",
     label: "On the DM team",
@@ -74,9 +82,10 @@ export const BINGO_SQUARES: BingoSquare[] = [
     info: { title: "Design Meetup core team", items: CORE_TEAM },
   },
   {
-    id: "further",
-    label: "Further along than you",
-    detail: "Has more years in design than you. Ask what they’d do differently.",
+    id: "metevent",
+    label: "Met in-person through DM event",
+    shortLabel: "Met at a DM event",
+    detail: "Someone you first met in person at a Design Meetup event.",
   },
 ];
 
@@ -232,7 +241,6 @@ export function newLogProblem(input: {
 
 export const DECLINE_REASONS = [
   "We haven’t had this chat",
-  "We already knew each other",
   "Wrong person",
 ] as const;
 
@@ -255,6 +263,15 @@ export function slackName(person: { name: string; slackUserId?: string | null })
   return person.slackUserId ? `<@${person.slackUserId}>` : person.name;
 }
 
+/** One post per approved chat, under the photo. */
+export function chatAnnouncement(input: {
+  logger: { name: string; slackUserId?: string | null };
+  partner: { name: string; slackUserId?: string | null };
+  square: string;
+}) {
+  return `:coffee: ${slackName(input.logger)} and ${slackName(input.partner)} had a coffee chat! *${input.square}*`;
+}
+
 export function bingoAnnouncement(input: {
   kind: "bingo" | "full_card";
   winner: { name: string; slackUserId?: string | null };
@@ -262,12 +279,12 @@ export function bingoAnnouncement(input: {
 }) {
   const winner = slackName(input.winner);
   if (input.kind === "full_card") {
-    return `:trophy: ${winner} filled their *whole* Coffee Chat Bingo card. 16 new connections this season. Legend.`;
+    return `:trophy: ${winner} filled their *whole* Coffee Chat Bingo card. 16 coffee chats this season. Legend.`;
   }
   const people = input.partners.map(slackName);
   const list =
     people.length > 1 ? `${people.slice(0, -1).join(", ")} and ${people.at(-1)}` : (people[0] ?? "");
-  return `:tada: ${winner} just got *BINGO*! Four new connections: ${list}. Congrats! Who’s next?`;
+  return `:tada: ${winner} just got *BINGO*! Four coffee chats: ${list}. Congrats! Who’s next?`;
 }
 
 export type BingoReminder = { key: string; on: string; text: (stats: BingoStats) => string };

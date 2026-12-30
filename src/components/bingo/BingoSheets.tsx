@@ -8,12 +8,15 @@ import {
   squareById,
   type BingoCardEntry,
   type BingoPerson,
-  type TeamMember,
 } from "@/lib/bingo";
-import { CameraIcon, CheckIcon, InfoIcon, PersonAvatar, SearchIcon, Sheet, SlackHashIcon, SquareTag } from "./ui";
+import { CameraIcon, ChatDoneSheet, PersonAvatar, SearchIcon, Sheet, SlackHashIcon } from "./ui";
 
 export const BINGO_CHANNEL_URL = `https://design-meetup.slack.com/archives/${BINGO_CHANNEL.id}`;
-export const BINGO_PRIZES = [{ when: "Every bingo" }, { when: "Full card" }, { when: "End-of-season raffle" }];
+export const BINGO_PRIZES = [
+  { when: "1st person to get bingo", prize: "$200 Amazon gift card" },
+  { when: "2nd and 3rd person", prize: "JBL Flip speaker" },
+  { when: "Everyone who gets bingo", prize: "Owala water bottle" },
+];
 
 const fieldLabel = "text-sm font-bold text-muted";
 const input =
@@ -78,40 +81,19 @@ export function LogChatSheet({
 
   if (sent && picked) {
     return (
-      <Sheet open onClose={onClose} title="Sent">
-        <div className="grid gap-6">
-          <div className="flex items-center gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent-primary text-ink">
-              <CheckIcon size={22} />
-            </span>
-            <p className="m-0 text-base leading-[1.5] text-ink">
-              <b>{picked.firstName}</b> will see it in their portal notifications. Your <b>{square.label}</b> square is
-              pending until they approve.
-            </p>
-          </div>
-          <Primary variant="secondary" onClick={onClose}>
-            Done
-          </Primary>
-        </div>
-      </Sheet>
+      <ChatDoneSheet
+        onClose={onClose}
+        title={`Sent to ${picked.firstName}!`}
+        line="Your square fills in once they approve."
+        photoUrl={preview}
+        person={picked}
+        status="pending"
+      />
     );
   }
 
   return (
-    <Sheet open onClose={onClose} title="Log a coffee chat">
-      <div className="-mt-3 mb-6 grid gap-2">
-        <SquareTag>{square.label}</SquareTag>
-        <p className="m-0 text-sm leading-[1.5] text-muted">
-          {square.detail}
-          {square.info ? (
-            <>
-              {" "}
-              <InfoToggle title={square.info.title} items={square.info.items} />
-            </>
-          ) : null}
-        </p>
-      </div>
-
+    <Sheet open onClose={onClose} title={square.label}>
       <div className="grid gap-5">
         {/* 1 · Who */}
         <div className="grid gap-2">
@@ -213,6 +195,10 @@ export function LogChatSheet({
           )}
         </div>
 
+        <p className="-mt-2 m-0 text-sm text-muted">
+          Once they approve, your photo is shared in #{BINGO_CHANNEL.name} on Slack.
+        </p>
+
         {error ? (
           <p role="alert" className="m-0 rounded-[10px] bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
             {error}
@@ -224,39 +210,6 @@ export function LogChatSheet({
         </Primary>
       </div>
     </Sheet>
-  );
-}
-
-/** Inline "ⓘ Who's on it?" that expands a short list. */
-function InfoToggle({ title, items }: { title: string; items: TeamMember[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 align-baseline font-bold text-ink underline-offset-4 hover:underline"
-      >
-        <span className="self-center text-muted">
-          <InfoIcon size={16} />
-        </span>
-        Who&apos;s on it?
-      </button>
-      {open ? (
-        <span className="mt-2 block rounded-[12px] bg-surface-muted px-4 py-3">
-          <span className="block text-sm font-bold text-muted">{title}</span>
-          <span className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            {items.map((person) => (
-              <span key={person.name} className="block leading-tight">
-                <span className="block text-base font-bold text-ink">{person.name}</span>
-                <span className="block text-sm text-muted">{person.role}</span>
-              </span>
-            ))}
-          </span>
-        </span>
-      ) : null}
-    </>
   );
 }
 
@@ -285,15 +238,15 @@ export function HowToSheet({ onClose }: { onClose: () => void }) {
         items={[
           {
             title: "Find someone",
-            body: `Ask in #${BINGO_CHANNEL.name} who fits a square, or who’s down to chat. Locations on member cards are from when people joined, so ask before assuming someone’s nearby.`,
+            body: `Find someone who fits a square! Ask in the #${BINGO_CHANNEL.name} Slack channel, or just DM someone if you already know who.`,
           },
           {
-            title: "Have a first chat",
-            body: "In person or on video, with someone you’ve never talked to before.",
+            title: "Have a coffee chat",
+            body: "In person or virtual both work! Just remember to take a photo for proof :)",
           },
           {
             title: "Log it",
-            body: "Add their name, the date and a photo. They approve it from the bell in their portal.",
+            body: "Simply add their name, the date and your photo. They’ll get a notification to approve it in their online portal.",
           },
         ]}
       />
@@ -301,7 +254,6 @@ export function HowToSheet({ onClose }: { onClose: () => void }) {
       <h3 className="m-0 mt-8 mb-3 text-lg font-bold tracking-[-0.03em]">Rules</h3>
       <ul className="m-0 grid list-disc gap-1.5 pl-5 text-base leading-[1.5] text-muted marker:text-subtle">
         <li>Open to internal community members, {BINGO_SEASON.range}.</li>
-        <li>New connections only. People you&apos;d already talked to don&apos;t count.</li>
         <li>One person per square, and each person once per season.</li>
         <li>Four in a row, column or diagonal is a bingo.</li>
       </ul>
@@ -319,17 +271,21 @@ export function HowToSheet({ onClose }: { onClose: () => void }) {
 export function PrizesSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} title="Prizes">
-      <p className="m-0 mb-6 text-base leading-[1.5] text-muted">
-        Still being decided. We&apos;ll share them in #{BINGO_CHANNEL.name} before the season starts.
-      </p>
       <dl className="m-0 grid gap-3">
-        {BINGO_PRIZES.map((prize) => (
-          <div key={prize.when} className="flex items-center justify-between gap-4 rounded-[14px] bg-surface-muted px-4 py-3.5">
-            <dt className="text-base font-bold">{prize.when}</dt>
-            <dd className="m-0 rounded-full bg-white px-2.5 py-1 text-sm leading-none text-muted">TBD</dd>
+        {BINGO_PRIZES.map(({ when, prize }) => (
+          <div key={when} className="grid gap-1 rounded-[14px] bg-surface-muted px-4 py-3.5">
+            <dt className="text-sm text-muted">{when}</dt>
+            <dd className="m-0 text-lg font-bold leading-tight tracking-[-0.03em]">{prize}</dd>
           </div>
         ))}
       </dl>
+      <p className="m-0 mt-5 text-sm leading-[1.5] text-muted">
+        Your bingo counts once all four chats are approved.
+      </p>
+      <p className="m-0 mt-2 text-sm leading-[1.5] text-muted">
+        If you won and already have the prize, you can ask for something else within the same budget. DM{" "}
+        <b className="text-ink">@Emily Shen</b> on Slack with your request.
+      </p>
     </Sheet>
   );
 }

@@ -1,15 +1,18 @@
+import { after } from "next/server";
 import { supabaseAuthConfigured } from "./auth-session";
 import {
   BINGO_CHANNEL,
   BINGO_SEASON,
   BINGO_SQUARES,
   bingoAnnouncement,
+  chatAnnouncement,
   completedLines,
   isDeclineReason,
   isFullCard,
   newLogProblem,
   openSquareIds,
   reminderDue,
+  squareById,
   type BingoCardEntry,
   type BingoCelebration,
   type BingoNotification,
@@ -19,7 +22,7 @@ import {
 import { bingoDb, bingoDemoOn, bingoToday, demoDb } from "./bingo-db";
 import { displayNameFromEmail, hasPortalAccess, normalizeMembershipStatus } from "./membership";
 import { DEMO_EMAIL, userHasPortalAccess } from "./membership-service";
-import { postSlackMessage } from "./slack";
+import { postSlackMessage, type SlackPhoto } from "./slack";
 
 export const PHOTO_BUCKET = "coffee-chat-photos";
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -307,8 +310,9 @@ export async function decideBingoLog(input: {
     }
   }
 
-  await recordWins(log.logger_id);
-  if (addedBack) await recordWins(input.userId);
+  const posts = [() => announceChat(log), ...(await recordWins(log.logger_id))];
+  if (addedBack) posts.push(...(await recordWins(input.userId)));
+  await postInOrder(posts);
   return { ok: true, addedBack };
 }
 
@@ -316,12 +320,59 @@ export async function decideBingoLog(input: {
 // Wins
 
 /** Posts in the channel. The demo only keeps the text, so sample wins never reach Slack. */
-async function announce(text: string) {
+async function announce(text: string, photo?: SlackPhoto | null) {
   if (bingoDemoOn()) {
-    demoDb().slackPosts.push(text);
+    demoDb().slackPosts.push(photo ? `[photo] ${text}` : text);
     return true;
   }
-  return postSlackMessage(BINGO_CHANNEL.id, text);
+  return postSlackMessage(BINGO_CHANNEL.id, text, photo);
+}
+
+type SlackPost = () => Promise<unknown>;
+
+/** The chat first, then any bingo it led to. Runs after the reply, so approving stays quick. */
+async function postInOrder(posts: SlackPost[]) {
+  const run = async () => {
+    for (const post of posts) {
+      await post().catch((error) => console.error("bingo Slack post failed", error));
+    }
+  };
+  // The demo shows the posts as soon as the page refreshes.
+  if (bingoDemoOn()) await run();
+  else after(run);
+}
+
+/** Names as Slack mentions where we know their Slack id. */
+async function slackPeople(ids: string[]) {
+  const people = await peopleByIds(ids);
+  const slackIds = await slackIdsByEmail([...people.values()].map((person) => person.email));
+  return (id: string) => {
+    const person = people.get(id);
+    return { name: person?.name ?? "A member", slackUserId: person?.email ? slackIds.get(person.email.toLowerCase()) : null };
+  };
+}
+
+/** Shares an approved chat and its photo, once per pair even if both people logged it. */
+async function announceChat(log: LogRow) {
+  const { data: mirrored } = await bingoDb()
+    .from("coffee_chat_logs")
+    .select("id")
+    .eq("season", SEASON)
+    .eq("logger_id", log.partner_id)
+    .eq("partner_id", log.logger_id)
+    .eq("status", "approved")
+    .is("source_log_id", null)
+    .limit(1);
+  if (mirrored?.length) return;
+  const [person, photo] = await Promise.all([slackPeople([log.logger_id, log.partner_id]), loadPhoto(log.photo_path)]);
+  await announce(
+    chatAnnouncement({
+      logger: person(log.logger_id),
+      partner: person(log.partner_id),
+      square: squareById(log.square_id)?.label ?? "Coffee chat",
+    }),
+    photo,
+  );
 }
 
 async function claimWin(userId: string, kind: "bingo" | "full_card") {
@@ -336,13 +387,14 @@ async function claimWin(userId: string, kind: "bingo" | "full_card") {
   return (data ?? []).length > 0;
 }
 
-/** Records a first bingo / full card and announces it in the channel, once. */
-async function recordWins(userId: string) {
+/** Records a first bingo / full card, and returns the channel posts for it, once. */
+async function recordWins(userId: string): Promise<SlackPost[]> {
   const rows = (await liveLogs(userId)).filter((row) => row.status === "approved");
   const approved = rows.map((row) => row.square_id);
   const lines = completedLines(approved);
-  if (!lines.length) return;
+  if (!lines.length) return [];
 
+  const posts: SlackPost[] = [];
   const kinds: Array<"bingo" | "full_card"> = ["bingo"];
   if (isFullCard(approved)) kinds.push("full_card");
 
@@ -350,22 +402,20 @@ async function recordWins(userId: string) {
     if (!(await claimWin(userId, kind))) continue;
     const lineSquares = new Set(lines[0].map((index) => BINGO_SQUARES[index].id));
     const partnerIds = rows.filter((row) => lineSquares.has(row.square_id)).map((row) => row.partner_id);
-    const people = await peopleByIds([userId, ...partnerIds]);
-    const slackIds = await slackIdsByEmail([...people.values()].map((person) => person.email));
-    const withSlack = (id: string) => {
-      const person = people.get(id);
-      return { name: person?.name ?? "A member", slackUserId: person?.email ? slackIds.get(person.email.toLowerCase()) : null };
-    };
-    const posted = await announce(
-      bingoAnnouncement({ kind, winner: withSlack(userId), partners: partnerIds.map(withSlack) }),
-    );
-    if (posted) {
-      await bingoDb()
-        .from("coffee_chat_bingo_wins")
-        .update({ slack_posted_at: new Date().toISOString() })
-        .match({ season: SEASON, user_id: userId, kind });
-    }
+    posts.push(async () => {
+      const person = await slackPeople([userId, ...partnerIds]);
+      const posted = await announce(
+        bingoAnnouncement({ kind, winner: person(userId), partners: partnerIds.map(person) }),
+      );
+      if (posted) {
+        await bingoDb()
+          .from("coffee_chat_bingo_wins")
+          .update({ slack_posted_at: new Date().toISOString() })
+          .match({ season: SEASON, user_id: userId, kind });
+      }
+    });
   }
+  return posts;
 }
 
 
@@ -383,6 +433,8 @@ export async function pendingCelebration(userId: string): Promise<BingoCelebrati
 
   const card = await getBingoCard(userId);
   const approved = card.filter((entry) => entry.status === "approved");
+  // A full card is everyone; a bingo is just the four people in the line.
+  if (kind === "full_card") return { kind, partners: approved.map((entry) => entry.partner) };
   const line = completedLines(approved.map((entry) => entry.squareId))[0] ?? [];
   const lineSquares = new Set(line.map((index) => BINGO_SQUARES[index].id));
   return { kind, partners: approved.filter((entry) => lineSquares.has(entry.squareId)).map((entry) => entry.partner) };
@@ -414,7 +466,11 @@ export async function getBingoPhoto(logId: string, viewerId: string, organizer: 
   const log = await getLog(logId);
   if (!log) return null;
   if (!organizer && viewerId !== log.logger_id && viewerId !== log.partner_id) return null;
-  const { data } = await bingoDb().storage.from(PHOTO_BUCKET).download(log.photo_path);
+  return loadPhoto(log.photo_path);
+}
+
+async function loadPhoto(path: string): Promise<SlackPhoto | null> {
+  const { data } = await bingoDb().storage.from(PHOTO_BUCKET).download(path);
   if (!data) return null;
   return { bytes: Buffer.from(await data.arrayBuffer()), contentType: data.type || "image/jpeg" };
 }

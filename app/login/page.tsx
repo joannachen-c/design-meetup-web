@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthMemberPhoto } from "@/components/portal/AuthMemberPhoto";
 import { LoginForm } from "@/components/portal/LoginForm";
 import { getSessionUser } from "@/lib/auth";
+import { bingoDemoOn } from "@/lib/bingo-db";
 import {
   ensureDemoMembership,
   userHasPortalAccess,
@@ -40,6 +41,11 @@ export default async function LoginPage({
       redirect("/portal/subscribe");
     }
     redirect(nextPath);
+  }
+  // `npm run dev:bingo` has one account, so skip the form. The portal layout
+  // always sends people here with next=/portal, so that opens Bingo too.
+  if (bingoDemoOn()) {
+    redirect(`/api/dev/bingo-demo?next=${encodeURIComponent(nextPath === "/portal" ? "/portal/bingo" : nextPath)}`);
   }
   const errorParam = Array.isArray(params.error) ? params.error[0] : params.error;
   const resetParam = Array.isArray(params.reset) ? params.reset[0] : params.reset;

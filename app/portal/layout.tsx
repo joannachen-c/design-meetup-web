@@ -46,7 +46,9 @@ export default async function PortalLayout({
         notifications={notifications}
       />
       {children}
-      {bingo && bingoDemoOn() ? <BingoDemoBar slackPost={demoDb().slackPosts.at(-1) ?? null} /> : null}
+      {bingo && bingoDemoOn() ? (
+        <BingoDemoBar stageId={demoDb().stageId} slackPosts={demoDb().slackPosts.slice(-2)} />
+      ) : null}
     </div>
   );
 }

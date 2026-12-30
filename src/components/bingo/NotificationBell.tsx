@@ -2,11 +2,12 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Primary } from "@/components/Primary";
-import { DECLINE_REASONS, shortDate, squareById, type BingoNotification } from "@/lib/bingo";
-import { BellIcon, CheckIcon, PersonAvatar, RoundCheck, Sheet } from "./ui";
+import { Select } from "@/components/Select";
+import { BINGO_CHANNEL, DECLINE_REASONS, shortDate, squareById, type BingoNotification } from "@/lib/bingo";
+import { BellIcon, ChatDoneSheet, CheckRow, PersonAvatar, Sheet } from "./ui";
 
 function timeAgo(iso: string, now = Date.now()) {
   const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
@@ -135,7 +136,7 @@ function NotificationRow({
   const text =
     n.kind === "bingo_request" ? (
       <>
-        <b>{name}</b> says you two had a coffee chat
+        <b>{name}</b> submitted a coffee chat with you
         {square ? <> for “{square.label}”</> : null}
       </>
     ) : n.kind === "bingo_approved" ? (
@@ -163,9 +164,9 @@ function NotificationRow({
           <button
             type="button"
             onClick={onReview}
-            className="mt-3 inline-flex min-h-9 cursor-pointer items-center rounded-[10px] border-0 bg-accent-primary px-3.5 text-[15px] text-ink transition-colors hover:bg-accent-hover active:scale-[0.97]"
+            className="mt-3 inline-flex min-h-10 w-full cursor-pointer items-center justify-center rounded-[10px] border-0 bg-accent-primary px-3.5 text-[15px] font-bold text-ink transition-colors hover:bg-accent-hover active:scale-[0.97]"
           >
-            Review
+            Review and approve
           </button>
         ) : n.kind === "bingo_request" ? (
           <p className="m-0 mt-1 text-sm text-muted">
@@ -195,6 +196,7 @@ function ApproveSheet({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const pathname = usePathname();
   const log = n.log!;
   const square = squareById(log.squareId);
   const requesterFirst = n.actor?.firstName ?? "They";
@@ -203,6 +205,7 @@ function ApproveSheet({
   const [addBackSquareId, setAddBackSquareId] = useState(
     options.includes(log.squareId) ? log.squareId : (options[0] ?? ""),
   );
+  const [photoFailed, setPhotoFailed] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -233,56 +236,48 @@ function ApproveSheet({
   }
 
   if (done) {
-    const added = done.addedBack ? squareById(addBackSquareId) : null;
     return (
-      <Sheet open onClose={onClose} title="Approved">
-        <div className="grid gap-6">
-          <div className="flex items-center gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent-primary text-ink">
-              <CheckIcon size={22} />
-            </span>
-            <p className="m-0 text-base leading-[1.5]">
-              {requesterFirst}&apos;s <b>{square?.label}</b> square is crossed off.
-              {added ? (
-                <>
-                  {" "}
-                  {requesterFirst} is on your <b>{added.label}</b> square too.
-                </>
-              ) : null}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Primary variant="secondary" onClick={onClose}>
-              Done
-            </Primary>
-            {added ? (
-              <Primary variant="ghost" href="/portal/bingo">
-                See your card →
-              </Primary>
-            ) : null}
-          </div>
-        </div>
-      </Sheet>
+      <ChatDoneSheet
+        onClose={onClose}
+        title="Approved!"
+        line={done.addedBack ? "You both filled in a square." : `${requesterFirst} just filled in a square.`}
+        photoUrl={log.photoUrl}
+        person={n.actor}
+        status="approved"
+      >
+        {done.addedBack && pathname !== "/portal/bingo" ? (
+          <Primary fullWidth variant="ghost" className="justify-center!" href="/portal/bingo">
+            See your card
+          </Primary>
+        ) : null}
+      </ChatDoneSheet>
     );
   }
 
   return (
-    <Sheet open onClose={onClose} title="Approve coffee chat">
+    <Sheet open onClose={onClose} title={`${requesterFirst === "They" ? "This chat" : requesterFirst} needs your approval`}>
       <div className="grid gap-5">
         <div className="flex items-center gap-3">
           {n.actor ? <PersonAvatar person={n.actor} size={40} /> : null}
           <p className="m-0 text-base leading-snug">
             <b>{n.actor?.name ?? "A member"}</b> logged a coffee chat with you for <b>“{square?.label}”</b> on{" "}
-            {shortDate(log.chattedOn)}.
+            {shortDate(log.chattedOn)}. It only counts once you approve it.
           </p>
         </div>
 
-        {/* eslint-disable-next-line @next/next/no-img-element -- private photo served by our API */}
-        <img
-          src={log.photoUrl}
-          alt={`Photo ${requesterFirst} added of your chat`}
-          className="block aspect-[16/9] w-full rounded-[14px] bg-surface-muted object-cover"
-        />
+        {photoFailed ? (
+          <p className="m-0 grid aspect-[16/9] w-full place-items-center rounded-[14px] bg-surface-muted p-6 text-center text-base text-muted">
+            This photo won&apos;t open in your browser. You can still approve if you two had this chat.
+          </p>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- private photo served by our API
+          <img
+            src={log.photoUrl}
+            alt={`Photo ${requesterFirst} added of your chat`}
+            onError={() => setPhotoFailed(true)}
+            className="block aspect-[16/9] w-full rounded-[14px] bg-surface-muted object-cover"
+          />
+        )}
 
         {declining ? (
           <fieldset className="m-0 grid gap-1 rounded-[14px] border-0 bg-surface-muted p-4">
@@ -314,28 +309,30 @@ function ApproveSheet({
         ) : (
           <>
             {options.length ? (
-              <div className="grid gap-2">
-                <RoundCheck
+              <div className="rounded-[14px] ring-1 ring-gray-300 ring-inset">
+                <CheckRow
                   checked={addBack}
                   onChange={setAddBack}
                   label={`Add ${requesterFirst} to my card too`}
-                  hint={options.length === 1 ? `On your ${squareById(options[0])?.label} square` : undefined}
+                  hint={
+                    options.length === 1
+                      ? `Fills your “${squareById(options[0])?.label}” square`
+                      : "This chat can fill a square for you as well"
+                  }
                 />
                 {addBack && options.length > 1 ? (
-                  <label className="grid gap-1.5 px-1">
-                    <span className="text-sm font-bold text-muted">On your</span>
-                    <select
+                  <div className="grid gap-2 border-0 border-t border-solid border-gray-200 p-4">
+                    <label htmlFor="add-back-square" className="text-sm font-bold text-ink">
+                      Which square does {requesterFirst} fill on your card?
+                    </label>
+                    <Select
+                      id="add-back-square"
+                      className="w-full"
                       value={addBackSquareId}
-                      onChange={(event) => setAddBackSquareId(event.target.value)}
-                      className="h-11 w-full rounded-[10px] border-0 border-r-12 border-solid border-transparent bg-surface-muted pl-3 text-base text-ink outline-none focus-visible:outline-2 focus-visible:outline-ink"
-                    >
-                      {options.map((id) => (
-                        <option key={id} value={id}>
-                          {squareById(id)?.label} square
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onValueChange={setAddBackSquareId}
+                      options={options.map((id) => ({ value: id, label: squareById(id)?.label ?? id }))}
+                    />
+                  </div>
                 ) : null}
               </div>
             ) : null}
@@ -351,6 +348,9 @@ function ApproveSheet({
               <Primary fullWidth variant="ghost" className="justify-center!" onClick={() => setDeclining(true)}>
                 Decline
               </Primary>
+              <p className="m-0 mt-1 text-center text-sm text-muted">
+                Approving shares this photo in #{BINGO_CHANNEL.name} on Slack.
+              </p>
             </div>
           </>
         )}

@@ -26,8 +26,8 @@ const PENDING_PILL =
  * The bingo card. States, from quiet to loud:
  *   open     → dotted outline, invites a tap
  *   pending  → warm amber, "Pending" pill under the name
- *   approved → neon lime, black text, big check (bottom right)
- *   bingo    → black, lime check (the winning line)
+ *   approved → pale lime, big check (bottom right)
+ *   bingo    → full meetup lime (the winning line), saved for this moment
  */
 export function BingoBoard({
   cells,
@@ -69,7 +69,7 @@ export function BingoBoard({
             : fill
               ? "pending"
               : "open";
-          const dark = state === "bingo";
+          const won = state === "bingo";
 
           const label =
             state === "open"
@@ -88,7 +88,7 @@ export function BingoBoard({
                 onClick={() => onSquare?.(square.id)}
                 initial={false}
                 animate={
-                  celebrate && dark && !reduce
+                  celebrate && won && !reduce
                     ? { scale: [1, 1.07, 1] }
                     : { scale: 1 }
                 }
@@ -104,8 +104,8 @@ export function BingoBoard({
                     : state === "pending"
                       ? `cursor-default ${PENDING_SQUARE}`
                       : state === "approved"
-                        ? "cursor-default border-0 bg-accent-primary"
-                        : "cursor-default border-0 bg-ink",
+                        ? "cursor-default border-0 bg-accent-primary/40"
+                        : "cursor-default border-0 bg-accent-primary",
                 ].join(" ")}
               >
                 {/* The prompt is the hero of each square. */}
@@ -113,11 +113,18 @@ export function BingoBoard({
                   className={[
                     "line-clamp-3 text-[12px] leading-[1.1] font-bold tracking-[-0.02em] [overflow-wrap:anywhere] text-balance",
                     "sm:text-[clamp(1rem,1.9vw,1.375rem)] sm:leading-[1.1] sm:tracking-[-0.035em] sm:[overflow-wrap:normal]",
-                    dark ? "text-white" : "text-ink",
+                    "text-ink",
                     square.info ? "pr-4 sm:pr-9" : "",
                   ].join(" ")}
                 >
-                  {square.label}
+                  {square.shortLabel ? (
+                    <>
+                      <span className="sm:hidden">{square.shortLabel}</span>
+                      <span className="max-sm:hidden">{square.label}</span>
+                    </>
+                  ) : (
+                    square.label
+                  )}
                 </span>
 
                 {/* Footer: who (left) + status (right), so nothing crowds the prompt. */}
@@ -145,7 +152,7 @@ export function BingoBoard({
                         />
                         <span className="grid min-w-0 justify-items-start gap-1 max-sm:hidden">
                           <span
-                            className={`block max-w-full truncate text-base font-bold leading-tight ${dark ? "text-white" : "text-ink"}`}
+                            className="block max-w-full truncate text-base font-bold leading-tight text-ink"
                           >
                             {member.firstName}
                           </span>
@@ -158,7 +165,7 @@ export function BingoBoard({
                             </span>
                           ) : (
                             <span
-                              className={`block text-sm leading-tight ${dark ? "text-white/60" : "text-ink/60"}`}
+                              className="block text-sm leading-tight text-ink/60"
                             >
                               {shortDate(fill.chattedOn)}
                             </span>
@@ -173,9 +180,7 @@ export function BingoBoard({
                       aria-hidden
                       className={[
                         "grid size-[18px] shrink-0 place-items-center rounded-full sm:size-9",
-                        dark
-                          ? "bg-accent-primary text-ink"
-                          : "bg-ink text-accent-primary",
+                        "bg-ink text-accent-primary",
                       ].join(" ")}
                     >
                       <span className="sm:hidden">
@@ -192,7 +197,7 @@ export function BingoBoard({
                   ) : null}
                 </span>
               </motion.button>
-              {square.info ? <SquareInfo square={square} dark={dark} /> : null}
+              {square.info ? <SquareInfo square={square} /> : null}
             </div>
           );
         })}
@@ -202,7 +207,7 @@ export function BingoBoard({
 }
 
 /** ⓘ in the corner of a square, opening a small list (e.g. who's on the DM team). */
-function SquareInfo({ square, dark }: { square: BingoSquare; dark: boolean }) {
+function SquareInfo({ square }: { square: BingoSquare }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const reduce = useReducedMotion();
@@ -232,7 +237,7 @@ function SquareInfo({ square, dark }: { square: BingoSquare; dark: boolean }) {
         onClick={() => setOpen((value) => !value)}
         className={[
           "grid size-5 cursor-pointer place-items-center rounded-full border-0 bg-transparent transition-colors sm:size-8",
-          dark ? "text-white/80 hover:bg-white/15 hover:text-white" : "text-muted hover:bg-ink/[0.06] hover:text-ink",
+          "text-muted hover:bg-ink/[0.06] hover:text-ink",
         ].join(" ")}
       >
         <span className="sm:hidden">
@@ -271,32 +276,5 @@ function SquareInfo({ square, dark }: { square: BingoSquare; dark: boolean }) {
         ) : null}
       </AnimatePresence>
     </span>
-  );
-}
-
-/** Tiny 4×4 used on the Home preview. */
-export function MiniBoard({ cells }: { cells: BingoCells }) {
-  const winning = new Set(completedLines(approvedIds(cells)).flat());
-  return (
-    <div className="grid w-fit shrink-0 grid-cols-4 gap-1.5" aria-hidden>
-      {BINGO_SQUARES.map((square, index) => {
-        const fill = cells[square.id];
-        return (
-          <span
-            key={square.id}
-            className={[
-              "size-5 rounded-[5px] sm:size-6",
-              !fill
-                ? "border-[1.5px] border-dashed border-gray-300"
-                : fill.status === "pending"
-                  ? "bg-[#ffd66b]"
-                  : winning.has(index)
-                    ? "bg-ink"
-                    : "bg-accent-primary",
-            ].join(" ")}
-          />
-        );
-      })}
-    </div>
   );
 }

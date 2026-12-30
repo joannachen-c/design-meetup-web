@@ -1,7 +1,7 @@
 import { createAdminClient } from "./auth";
 import { supabaseAuthConfigured } from "./auth-session";
 import { seasonToday } from "./bingo";
-import { DEMO_TODAY, createDemoDb, type DemoDb } from "./bingo-demo-db";
+import { createDemoDb, type DemoDb } from "./bingo-demo-db";
 
 /**
  * `npm run dev:bingo`: Bingo on sample data, for looking at it locally. Only
@@ -25,5 +25,5 @@ export function bingoDb() {
   return bingoDemoOn() ? (demoDb() as unknown as ReturnType<typeof createAdminClient>) : createAdminClient();
 }
 
-/** Today in the season's time zone; the demo pretends it's mid-season. */
-export const bingoToday = (now = new Date()) => (bingoDemoOn() ? DEMO_TODAY : seasonToday(now));
+/** Today in the season's time zone; the demo picks its own date. */
+export const bingoToday = (now = new Date()) => (bingoDemoOn() ? demoDb().today : seasonToday(now));

@@ -97,6 +97,12 @@ async function setLocalAuthCookies(user: { id: string; email: string }) {
   });
 }
 
+/** Signs in the shared demo account. Only `npm run dev:bingo` calls this; its route checks. */
+export async function signInDemoAccount() {
+  await setLocalAuthCookies({ id: DEMO_USER_ID, email: DEMO_EMAIL });
+  return { id: DEMO_USER_ID, email: DEMO_EMAIL };
+}
+
 async function localPasswordSignIn(email: string, password: string) {
   const normalized = email.trim().toLowerCase();
   if (normalized === DEMO_EMAIL && password === DEMO_PASSWORD) {
